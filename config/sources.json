@@ -134,6 +134,21 @@
   ],
   "ats": [
     {
+      "type": "gr8people",
+      "host": "https://careers.teradata.com",
+      "company": "Teradata"
+    },
+    {
+      "type": "gr8people",
+      "host": "https://troweprice.gr8people.com",
+      "company": "T. Rowe Price"
+    },
+    {
+      "type": "gr8people",
+      "host": "https://lambweston.gr8people.com",
+      "company": "Lamb Weston"
+    },
+    {
       "type": "greenhouse",
       "board": "andurilindustries",
       "company": "Anduril"

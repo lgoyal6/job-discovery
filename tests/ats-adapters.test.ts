@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AtsSource, greenhousePostedAt, normalizeGreenhouse, type AtsConfig } from '../src/sources/ats.js';
+import { AtsSource, greenhousePostedAt, loadAtsSources, normalizeGreenhouse, type AtsConfig } from '../src/sources/ats.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -11,6 +11,37 @@ const smartJob = (id: number) => ({ id: `smart-${id}`, name: `Data Intern ${id}`
 const workdayJob = (id: number) => ({ id: `workday-${id}`, title: `Platform Intern ${id}`, externalPath: `/job/${id}`, bulletFields: [`R-${id}`], locationsText: 'California', postedOn: '2026-08-01' });
 
 describe('ATS adapters', () => {
+  it('collects GR8 People internships from configured employer sitemaps', async () => {
+    const origin = 'https://careers.teradata.com';
+    const listing = `${origin}/jobs/220850/software-engineering-intern-data-platforms`;
+    const expired = `${origin}/jobs/220851/software-engineering-intern`;
+    const xml = (urls: string[]) => `<urlset>${urls.map(url => `<url><loc>${url}</loc></url>`).join('')}</urlset>`;
+    const detail = (overrides = {}) => `<script type="application/ld+json">${JSON.stringify({
+      '@type': 'JobPosting', title: 'Software Engineering Intern - Data Platforms', identifier: '220850',
+      datePosted: '2026-11-20T21:43:07.26Z', description: '<p>Our summer internship program starts in May/June.</p>',
+      jobLocation: { address: { addressLocality: 'San Diego', addressRegion: 'California', addressCountry: 'United States' } },
+      ...overrides
+    })}</script>`;
+    const pages = new Map([
+      [`${origin}/sitemap.xml`, xml([listing, listing, expired, `${origin}/jobs/220849/internal-auditor`,
+        `${origin}/jobs/220850/software-engineering-intern-data-platforms/apply`, 'https://third-party.test/jobs/32/software-intern'])],
+      [listing, detail()],
+      [expired, detail({ identifier: '220851', validThrough: '2020-01-01' })]
+    ]);
+    const fetched = vi.fn((url: string) => Promise.resolve(new Response(pages.get(url), { status: pages.has(url) ? 200 : 404 })));
+    vi.stubGlobal('fetch', fetched);
+
+    const sources = await loadAtsSources();
+    const source = sources.find(source => source.name === 'gr8people:Teradata');
+    expect(sources.map(source => source.name)).toEqual(expect.arrayContaining(['gr8people:T. Rowe Price', 'gr8people:Lamb Weston']));
+    expect(await source?.fetch()).toMatchObject({ status: 'SUCCESS', jobs: [
+      { sourceJobId: '220850', company: 'Teradata', title: 'Software Engineering Intern - Data Platforms',
+        location: 'San Diego, California, United States', postedAt: '2026-11-20T21:43:07.26Z',
+        description: 'Our summer internship program starts in May/June.', sourceUrl: listing }
+    ] });
+    expect(fetched.mock.calls.map(([url]) => url)).toEqual([`${origin}/sitemap.xml`, listing, expired]);
+  });
+
   it('dates a Greenhouse posting from first publication, not the last board edit', async () => {
     // IMC's July 1 internships carried updated_at of two days ago, so a
     // six-week-old listing was reported to the digest as posted this week.

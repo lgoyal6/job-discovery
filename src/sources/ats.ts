@@ -4,6 +4,7 @@ import { activeProfile, config } from '../config.js';
 import { fetchWithPolicy } from '../http.js';
 import type { RawJob } from '../types.js';
 import { SafeSource } from './base.js';
+import { collectGr8People, type Gr8PeopleBoard } from './gr8people.js';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { projectRoot } from '../config.js';
@@ -16,6 +17,7 @@ type AtsBoard =
   | { type: 'workday'; host: string; tenant: string; site: string; company: string }
   | { type: 'oracle'; host: string; site: string; company: string }
   | { type: 'phenom'; host: string; company: string }
+  | Gr8PeopleBoard
   | { type: 'icims' | 'successfactors' | 'eightfold' | 'career-page'; company: string; endpoint: string; method?: 'GET' | 'POST'; body?: unknown };
 
 // Which digest a board is fetched for. Absent means technical, which is what
@@ -257,6 +259,7 @@ export class AtsSource extends SafeSource {
   }
   protected async collect(): Promise<RawJob[]> {
     const now = new Date().toISOString();
+    if (this.source.type === 'gr8people') return collectGr8People(this.source, this.name, now);
     let url: string;
     let init: RequestInit = {};
     if (this.source.type === 'lever') {
