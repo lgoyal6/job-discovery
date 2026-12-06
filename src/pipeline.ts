@@ -181,7 +181,7 @@ export async function classifyRawJob(raw: RawJob, context: { aliases: Map<string
   // profile's own rules.
   const role = uae ? classifyUaeRole(title, description) : policy.classifyRole(title, description);
   const employment = uae ? classifyUaeEmployment(title, description) : undefined;
-  const cycle = classifyCycle(title, description, raw.cycleHint ?? '');
+  const cycle = classifyCycle(title, description, raw.cycleHint ?? '', raw.postedAt);
   const graduation = classifyGraduation(title, description);
   const earlyCareer = classifyEarlyCareer(title, description, { uae });
   // H-1B wording means nothing to a Dubai role; whether it is open to someone

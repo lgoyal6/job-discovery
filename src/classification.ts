@@ -81,15 +81,17 @@ export function classifyCategory(title: string, description = ''): { category: C
 // 2027 internships scoring 68 as "Later compatible" instead of 103.
 const SEP = String.raw`[\s\-–—:,]*`;
 const TERM = String.raw`${SEP}(?:(?:quarter|term|semester|session|co-?op|internship|intern|program)${SEP}){0,3}(?:of\s*)?`;
-const season = (names: string, year: string) => new RegExp(String.raw`\b(?:${names})${TERM}${year}\b|\b${year}\s*(?:${names})\b`, 'i');
+const season = (names: string, year: string) => new RegExp(String.raw`\b(?:${names})${TERM}(?:\(\s*)?${year}\b|\b${year}\s*(?:${names})\b`, 'i');
 const seasons: Array<[Cycle, RegExp]> = [
   ['Fall 2026', season('fall|autumn', '2026')],
   ['Winter 2027', season('winter', '2027')],
   ['Spring 2027', season('spring', '2027')],
   ['Summer 2027', season('summer|may|june|july|august', '2027')]
 ];
+const INTERN = /\b(?:interns?(?:hips?)?|co-?ops?|students?)\b/i;
+const DATED_SEASON = season('fall|autumn|winter|spring|summer|may|june|july|august', String.raw`20\d{2}`);
 
-export function classifyCycle(title: string, description = '', hint = ''): Cycle | null {
+export function classifyCycle(title: string, description = '', hint = '', postedAt?: string): Cycle | null {
   const classify = (text: string): Cycle | null => seasons.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
   // Title before description: a Winter posting whose body advertises the whole
   // summer program must stay Winter, and the title is the part that is about
@@ -112,13 +114,22 @@ export function classifyCycle(title: string, description = '', hint = ''): Cycle
     const hintedCycle = classify(hint);
     if (hintedCycle) return hintedCycle;
   }
+  // The first publication dates a yearless summer program. Recruiting for the
+  // following summer starts in July, after the May/June start of this year's cohort.
+  if (postedAt && INTERN.test(title)
+      && !/\b(?:20\d{2}|fall|autumn|winter|spring|off[- ]cycle)\b/i.test(title)
+      && !DATED_SEASON.test(description)
+      && (/\bsummer\b/i.test(title) || /\bsummer[\s-]+intern(?:ship)?s?\b/i.test(description))) {
+    const posted = new Date(postedAt);
+    const summer = classify('Summer ' + (posted.getUTCFullYear() + Number(posted.getUTCMonth() >= 6)));
+    if (summer) return summer;
+  }
   // A contradicted hint is kept out of the fallback too, or its year would
   // qualify the posting as "Later compatible" by the back door.
   const text = hintContradicted ? `${title} ${description}` : `${hint} ${title} ${description}`;
   // \bintern\b does not match "Internship": the word boundary fails on the "s"
   // that follows. "Quant Analyst Internships 2027" names no season, so this
   // fallback was its only route to a cycle and it was dropped as off-cycle.
-  const INTERN = /\b(?:interns?(?:hips?)?|co-?ops?|students?)\b/i;
   if (/\b2027\b/i.test(text) && INTERN.test(text)) return 'Later compatible';
   if (/\b(2028|2029)\b/i.test(text) && INTERN.test(text)) return 'Later compatible';
   return null;

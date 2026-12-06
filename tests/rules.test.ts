@@ -13,6 +13,40 @@ const job = (over: Record<string, unknown>) => ({
   canonicalUrl: '', ...over
 }) as never;
 
+describe('yearless summer internships', () => {
+  const title = 'Software Engineering Intern - Data Platforms';
+  const description = 'Our summer internship program lasts 10-12 weeks beginning in May/June and ending in August/September.';
+  const published = '2026-11-20T21:43:07.26Z';
+
+  it('uses the publication date and the stated summer season before the cycle gate', async () => {
+    const job = await classifyRawJob({
+      sourceName: 'gr8people:Teradata', title, description, postedAt: published, company: 'Teradata',
+      location: 'San Diego, CA', sourceUrl: 'https://careers.teradata.com/jobs/220850/software-engineering-intern-data-platforms',
+      scrapedAt: '2026-12-06T00:00:00Z'
+    }, { aliases: new Map(), patterns: noPatterns, priorities: new Map() });
+    expect(job.cycle).toBe('Summer 2027');
+    expect(job.rejectionReason).toBeUndefined();
+  });
+
+  it('uses summer in the title even on a title-only source', () => {
+    expect(classifyCycle('Summer Software Engineering Intern', '', '', published)).toBe('Summer 2027');
+  });
+
+  it('uses the parenthesized year in a program title before other cycles in the body', () => {
+    expect(classifyCycle('Lamb Weston Summer Internship Program (2027)', 'Fall 2026 recruiting season')).toBe('Summer 2027');
+  });
+
+  it('leaves unknown, stale, and off-cycle internships unclassified and preserves explicit cycles', () => {
+    expect(classifyCycle(title, '', '', published)).toBeNull();
+    expect(classifyCycle(title, description)).toBeNull();
+    expect(classifyCycle(title, description, '', '2025-11-20')).toBeNull();
+    expect(classifyCycle('Off-cycle Software Intern', description, '', published)).toBeNull();
+    expect(classifyCycle('Software Intern - Summer 2026', description, '', published)).toBeNull();
+    expect(classifyCycle('Software Intern - Winter 2027', description, '', published)).toBe('Winter 2027');
+    expect(classifyCycle('Senior Software Engineer', description, '', published)).toBeNull();
+  });
+});
+
 describe('sponsorship markers from community lists', () => {
   it('treats the no-sponsorship marker as disqualifying, over an empty pattern file', () => {
     const result = classifySponsorship('Backend Software Engineer Intern, Search \u{1F6C2}', noPatterns);

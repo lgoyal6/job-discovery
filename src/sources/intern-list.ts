@@ -115,7 +115,7 @@ export class InternListSource extends SafeSource {
     // page says, because the page never names one either, so it is not worth a
     // request. Same trade the Greenhouse boards make when they keep a
     // description only for a student title.
-    const wanted = rows.filter(row => classifyCycle(row.title, '', this.source.cycle ?? ''));
+    const wanted = rows.filter(row => classifyCycle(row.title, '', this.source.cycle ?? '', row.postedAt));
     const wantedUrls = new Set(wanted.map(row => row.url));
     const details = new Map<string, { location?: string; description: string }>();
     let failed = 0;
