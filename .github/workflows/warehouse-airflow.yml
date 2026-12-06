@@ -1,0 +1,28 @@
+name: Warehouse Airflow replay
+on:
+  pull_request:
+    paths:
+      - "warehouse/**"
+      - ".github/workflows/warehouse-airflow.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  warehouse-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.11"
+      - name: Install Airflow and dbt in separate environments
+        run: |
+          python -m venv "$RUNNER_TEMP/airflow-env"
+          "$RUNNER_TEMP/airflow-env/bin/pip" install apache-airflow==3.1.8 \
+            --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.1.8/constraints-3.11.txt
+          python -m venv warehouse/.venv
+          warehouse/.venv/bin/pip install -r warehouse/requirements.txt
+      - name: Verify interruption, replay, and parity
+        run: AIRFLOW_BIN="$RUNNER_TEMP/airflow-env/bin/airflow" bash warehouse/airflow/verify.sh
