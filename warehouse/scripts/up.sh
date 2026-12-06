@@ -35,12 +35,12 @@ else
     "$IMAGE" >/dev/null
 fi
 
-# pg_isready against the socket inside the container, because that is how every
-# other script here reaches it. A published port that is listening is not the
-# same thing as a database that will accept a connection.
+# The image starts a socket-only server during initialization. Query over TCP
+# so success proves the final server is running and the requested database exists.
 printf 'waiting for postgres'
 for _ in $(seq 1 60); do
-  if docker exec "$WH_CONTAINER" pg_isready -q -U "$WH_USER" -d "$WH_DB" 2>/dev/null; then
+  if docker exec -e PGPASSWORD="$WH_PASSWORD" "$WH_CONTAINER" \
+    psql -h 127.0.0.1 -U "$WH_USER" -d "$WH_DB" -Atqc 'SELECT 1' >/dev/null 2>&1; then
     echo " ready"
     exit 0
   fi
