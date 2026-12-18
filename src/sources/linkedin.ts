@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { activeProfile, config, projectRoot } from '../config.js';
+import { belongsToProfile, config, projectRoot } from '../config.js';
 import { log } from '../logger.js';
 import { guardedFetch } from '../net-guard.js';
 import type { RawJob } from '../types.js';
@@ -52,7 +52,7 @@ const linkedinConfigSchema = z.object({
     // A query belongs to one digest: "software engineer intern" returns nothing
     // the finance rules accept, and "equity research internship" returns
     // nothing the technical rules do.
-    profile: z.enum(['technical', 'finance']).default('technical'),
+    profile: z.enum(['technical', 'finance', 'business']).default('technical'),
     // How deep to page, when LINKEDIN_PAGES_PER_QUERY is the wrong depth for
     // this particular search. That default is five, measured against the
     // technical queries, where relevance decays sharply with depth because the
@@ -152,6 +152,6 @@ export async function loadLinkedInSources(): Promise<LinkedInGuestSource[]> {
   if (!config.LINKEDIN_ENABLED) return [];
   const json = JSON.parse(await readFile(resolve(projectRoot, 'config/sources.json'), 'utf8'));
   return linkedinConfigSchema.parse(json).linkedin
-    .filter(query => query.profile === activeProfile)
+    .filter(query => belongsToProfile(query.profile))
     .map(query => new LinkedInGuestSource(query));
 }

@@ -563,12 +563,14 @@ export function classifyEarlyCareer(title: string, description = '', options: { 
 }
 
 export interface RolePolicy {
-  classifyRole: (title: string, description?: string) => { category: Category; eligible: boolean; reason?: string };
+  classifyRole: (title: string, description?: string, company?: string) => { category: Category; eligible: boolean; reason?: string };
   requireStudentRole: boolean;
   requireCycle: boolean;
   requireGraduationFit: boolean;
   /** Whether a role must show positive evidence of being open to a student or a new graduate. */
   requireEarlyCareer: boolean;
+  /** Whether a US posting that says it will not sponsor is dropped rather than listed last. */
+  rejectNoSponsorship?: boolean;
 }
 
 // What Ishita is applying for in Dubai, and only in Dubai: a permanent,
@@ -617,15 +619,162 @@ export function classifyUaeEmployment(title: string, description = ''): { eligib
   return { eligible: true, evidence: 'Permanent full-time entry-level role open to a June 2027 graduate.' };
 }
 
+/**
+ * The business digest's rules, consulted only under JOB_PROFILE=business.
+ *
+ * Its reader is Sukhmanni: a Kellogg MiM graduating June 2027, on an F-1, after
+ * a full-time entry-level seat starting July 2027 in one of seven families:
+ * corporate finance and FP&A, wealth management and private banking,
+ * consulting, strategy and BizOps, operations, business analysis, and analytical
+ * client roles. In the US, or in Mumbai, Delhi NCR or Bengaluru.
+ *
+ * Shaped like the finance rules and ordered for the same reason, since the
+ * families share vocabulary: rejects that would otherwise be claimed by a
+ * broader family go first, and the broadest family goes last. Two differences
+ * from finance matter. Operations is wanted here (Goldman's Operations New
+ * Analyst class is one of the roles she applied to), so it is accepted rather
+ * than rejected as back office. And "senior" is not a seniority word in front
+ * of analyst or associate, because Capital One's Senior Business Analyst and
+ * the MBA-level Senior Associate are entry points for a master's graduate.
+ */
+// Rewritten away before the seniority test. "Lead time" is BCG's "Associate,
+// Short Lead Time", not a lead.
+const BUSINESS_ALLOWED_SENIOR = /\bsenior\s+(?=(?:business\s+)?(?:analyst|associate)\b)|\blead\s+time\b/gi;
+const technologyConsulting = /\b(?:sap|salesforce|workday|oracle|servicenow|netsuite|dynamics|erp|crm|it|technology|technical|cyber\w*|cloud|data|ai|implementation|integration|functional)\s+(?:\w+\s+)?consult\w*/i;
+// A product or a science named anywhere in a consulting title makes it
+// implementation or technical consulting: Accenture's "Workday Financials
+// (Record to Report) Consultant", IBM's "Associate Consultant - Salesforce",
+// ERM's "Consulting Associate, Geologist or Scientist".
+const technicalConsultingSubject = /\b(?:sap|salesforce|workday|oracle|servicenow|netsuite|erp|crm|mes|guidewire|epic|siemens|geolog\w*|scientist|environmental|construction)\b/i;
+const salesRole = /\b(?:sales (?:representative|associate|executive|development|specialist|consultant)|account executive|business development (?:representative|rep)|sdr|bdr|inside sales|teller|call cent\w+|customer service|customer support|help ?desk|data entry|receptionist|cashier|retail (?:associate|store)|store (?:associate|manager))\b/i;
+// Operations and analyst titles that belong to another discipline: security,
+// trust and safety, fraud, legal discovery, IT and systems. Found in the first
+// live dry run: AlphaSense's "Security Operations Analyst II", OpenAI's
+// "Technical Operations Analyst, User Safety", Accenture's "Business Analyst IT"
+// and Databricks' "Business System Analyst, FP&A" all read as her families.
+const businessTechnical = /\b(?:security operations|technical operations|risk operations|it operations|fraud|trust (?:&|and) safety|user safety|discovery operations|systems? analyst|finance systems|implementation|data analytics|ai business)\b/i;
+// Case-sensitive on purpose: the department, not the pronoun.
+const ITDepartment = /\bIT\b/;
+const businessAccounting = /\b(accounting|accountant|accounts (?:payable|receivable)|audit(?:or|ing)?|tax|bookkeep\w*|payroll|cpa|billing|collections)\b/i;
+const businessFamilies: Array<[Category, RegExp]> = [
+  ['AM/WM', /\b(wealth management|private bank(?:ing|er)?|program banker|private wealth|private client|wealth (?:analyst|associate|advis\w+|planning)|client associate|asset (?:&|and) wealth)\b/i],
+  // Named as consulting rather than as any job called a consultant: a
+  // "Leasing Consultant" or a "Benefits Consultant" is sales. The firms that
+  // title their juniors with no function at all are caught by CONSULTING_FIRMS.
+  ['Consulting', /\b(management consult\w*|strategy consult\w*|(?:associate|business|junior|jr\.?|analyst)\s+consultant|consulting (?:analyst|associate|program|programme)|(?:analyst|associate|consultant)\b[\s,|–-]+(?:\w+\s+){0,2}consulting|advisory (?:analyst|associate|program|programme|development|consultant)|(?:deal|transaction|strategy|business|management|operations|transformation|risk) advisory|management analyst|strategy&)\b/i],
+  // Strategy only beside a job or a function, so a "Content Strategist" or a
+  // "Social Media Strategy" role does not read as corporate strategy.
+  ['Strategy/Ops', /\b(strategy (?:analyst|associate|consultant|(?:&|and) operations|& ops|program|programme)|strategic (?:analyst|associate|planning|initiatives|finance|operations)|(?:corporate|business|growth|enterprise) strategy|corporate development|business operations|biz ?ops|operations (?:analyst|associate|program|programme|rotational|new analyst|generalist)|rotational (?:program|programme|analyst|associate)|leadership development|general management|(?:gtm|go[- ]to[- ]market) (?:associate|analyst))\b/i],
+  ['Business Analyst', /\b(business analy(?:st|sis|tics)|analyst (?:development )?(?:program|programme|class)|new analyst|full[- ]time analyst|associate program)\b/i],
+  ['Client Services', /\b(?:client|customer success|relationship)\s+(?:service[s]?\s+|experience\s+|solutions\s+|success\s+|management\s+)?(?:analyst|associate)\b|\bclient strategy\b/i],
+  ['Corp Fin', /\b(financ(?:e|ial) (?:analyst|associate|rotational|development|leadership|program|programme|planning)|fp&a|corporate finance|treasury|controller\w*|liquidity|investor relations|valuation|finance)\b/i]
+];
+// The firms whose junior titles name no function because the firm is the
+// function: BCG files "Associate, Short Lead Time, Great Lakes" and McKinsey a
+// bare "Business Analyst". At these, an analyst, associate or consultant title
+// is a consulting role.
+const CONSULTING_FIRMS = /\b(mckinsey|boston consulting|bcg|bain (?:&|and) company|bain$|deloitte|accenture|ernst (?:&|and) young|^ey\b|ey-parthenon|parthenon|pwc|pricewaterhouse|kpmg|oliver wyman|kearney|l\.?e\.?k\.?|roland berger|strategy&|zs associates|alvarez (?:&|and) marsal|huron|guidehouse|west monroe|simon-kucher|analysis group|cornerstone research|charles river associates|fti consulting|capgemini invent|putnam associates|clearview healthcare|trinity life sciences|marakon|innosight|the bridgespan group|bridgespan)\b/i;
+const BUSINESS_JUNIOR_TITLE = /\b(?:analyst|associate|consultant|junior|jr\.?|generalist|graduate|program banker)\b/i;
+
+export function classifyBusinessCategory(rawTitle: string, _description = '', company = ''): { category: Category; eligible: boolean; reason?: string } {
+  const title = rawTitle.replace(BUSINESS_ALLOWED_SENIOR, ' ');
+  if (seniorRole.test(title)) return { category: 'Other', eligible: false, reason: 'not_early_career' };
+  if (salesRole.test(title)) return { category: 'Other', eligible: false, reason: 'sales_or_service_desk' };
+  if (otherDiscipline.test(title)) return { category: 'Other', eligible: false, reason: 'not_a_business_discipline' };
+  if (businessTechnical.test(title) || ITDepartment.test(rawTitle) || /\bstaff\b/i.test(title)) return { category: 'Other', eligible: false, reason: 'not_a_business_discipline' };
+  if (technologyConsulting.test(title) || (/consult/i.test(title) && technicalConsultingSubject.test(title))) return { category: 'Other', eligible: false, reason: 'technology_consulting' };
+  if (commercialBanking.test(title)) return { category: 'Other', eligible: false, reason: 'commercial_banking' };
+  for (const [category, pattern] of businessFamilies) {
+    if (!pattern.test(title)) continue;
+    // Accounting after a family matches, so "Tax Advisory" and "Cost
+    // Accounting Financial Analyst" are still rejected. Insurance is tested
+    // only when no family matched, so "Financial Analyst, Insurance Group" is not.
+    if (businessAccounting.test(title)) break;
+    return { category, eligible: true };
+  }
+  if (businessAccounting.test(title)) return { category: 'Other', eligible: false, reason: 'accounting_audit_or_tax' };
+  if (insuranceRiskCompliance.test(title)) return { category: 'Other', eligible: false, reason: 'insurance_risk_or_compliance' };
+  if (CONSULTING_FIRMS.test(company.trim()) && BUSINESS_JUNIOR_TITLE.test(title)) return { category: 'Consulting', eligible: true };
+  return { category: 'Other', eligible: false, reason: 'no_business_signal' };
+}
+
+// Full time only: she is graduating, not looking for a summer.
+const BUSINESS_INTERNSHIP = /\b(?:interns?(?:hips?)?|co-?ops?|summer (?:analyst|associate|intern\w*)|off[ -]cycle|placement year|apprentice\w*|externship)\b/i;
+// Roles that are a return path for the firm's own interns, which she asked to
+// leave out. Written for the explicit restriction only: "return offer" alone is
+// a sentence many open postings carry.
+const PAST_INTERNS_ONLY = /\b(?:only (?:open|available) to|exclusively for|restricted to|limited to|reserved for)\s+(?:our\s+)?(?:current|former|past|previous|returning)\s+(?:\w+\s+){0,2}interns?\b|\b(?:former|past|previous|returning)\s+(?:\w+\s+){0,2}interns?\s+only\b|\breturning (?:interns?|summer analysts?)\b/i;
+// The smallest number of years a posting asks for, read from its first
+// requirement, so "2-4 years" reads as two and is kept.
+const YEARS_OF_EXPERIENCE = /\b(\d{1,2})\s*(?:\+|(?:-|–|to)\s*\d{1,2})?\s*(?:years?|yrs?)(?:\s+of)?\s+(?:\w+\s+){0,3}experience\b/i;
+const BUSINESS_EARLY_CAREER_BODY = /\b(?:new grad(?:uate)?s?|recent grad(?:uate)?s?|entry[ -]level|early careers?|campus|graduating (?:in|by)|class of 2027|mba|master'?s (?:degree|students?|graduates?)|0\s*(?:-|–|to)\s*[1-3]\s*years?)\b/i;
+
+/**
+ * Whether a role is the kind Sukhmanni is applying for: permanent, full time,
+ * not an internship, not a return path for the firm's own interns, not closed
+ * to a June 2027 graduate, asking for no more than two years, and showing some
+ * positive sign that it is an entry point rather than a mid-career hire.
+ */
+export function classifyBusinessEmployment(title: string, description = ''): { eligible: boolean; reason?: string; evidence: string } {
+  if (BUSINESS_INTERNSHIP.test(title)) return { eligible: false, reason: 'internship', evidence: 'Internships are not wanted: the reader is after a full-time role.' };
+  const temporary = title.match(NOT_PERMANENT_TITLE) ?? description.match(NOT_PERMANENT_BODY);
+  if (temporary) return { eligible: false, reason: 'not_permanent_full_time', evidence: `Not a permanent full-time role: "${temporary[0]}".` };
+  const text = `${title} ${description}`;
+  const internsOnly = text.match(PAST_INTERNS_ONLY);
+  if (internsOnly) return { eligible: false, reason: 'past_interns_only', evidence: `Open only to the firm's own interns: "${internsOnly[0]}".` };
+  const earlier = text.match(PRE_2027_WINDOW) ?? text.match(/\bclass of 202[3-6]\b/i);
+  if (earlier && !/\b2027\b|\b2028\b/.test(text)) return { eligible: false, reason: 'graduation_incompatible', evidence: `Names a graduating class before June 2027: "${earlier[0]}".` };
+  // "Experienced Associate" and "Experienced Hire" are how PwC and BCG title
+  // their two-to-four-year lateral seats.
+  const lateral = title.match(/\bexperienced (?:hire|associate|professional)s?\b/i);
+  if (lateral) return { eligible: false, reason: 'not_open_to_a_student_or_new_grad', evidence: `A lateral hire: "${lateral[0]}".` };
+  const years = YEARS_OF_EXPERIENCE.exec(text);
+  if (years && Number(years[1]) >= 3) return { eligible: false, reason: 'not_open_to_a_student_or_new_grad', evidence: `The posting asks for ${years[0].trim()}.` };
+  if (EARLY_CAREER.test(title) || CLASS_YEAR_ROLE.test(title)) return { eligible: true, evidence: 'The title names a graduate programme, a class year or an entry-level role.' };
+  if (BUSINESS_JUNIOR_TITLE.test(title)) return { eligible: true, evidence: 'Analyst, associate or consultant title with no requirement above two years.' };
+  if (BUSINESS_EARLY_CAREER_BODY.test(description)) return { eligible: true, evidence: 'The posting describes an entry-level or new-graduate role.' };
+  return { eligible: false, reason: 'not_open_to_a_student_or_new_grad', evidence: 'Neither the title nor the posting shows an entry-level role.' };
+}
+
+// Mumbai, Delhi NCR and Bengaluru, the three Indian markets the business reader
+// named, as LinkedIn and the boards write them: "Gurugram, Haryana, India",
+// "Bengaluru, Karnataka, India", "Navi Mumbai". Anywhere else in India is out.
+const INDIA_TARGET_CITY = /\b(?:mumbai|navi mumbai|thane|bombay|new delhi|delhi|gurgaon|gurugram|noida|greater noida|ghaziabad|faridabad|bengaluru|bangalore)\b/i;
+
+/**
+ * Whether a posting is in one of the reader's three Indian markets, read the
+ * way `isInUae` reads the UAE: the location field first, the posting's own URL
+ * only when the location names no place at all.
+ */
+// The rest of India as LinkedIn writes it when it leaves the country out:
+// "Pune/Pimpri-Chinchwad Area", "Greater Kolkata Area", "Hyderabad". Without
+// this the location reads as unspecified, which the US test treats as the US.
+const INDIA_OTHER_CITY = /\b(?:pune|pimpri|kolkata|calcutta|chennai|madras|hyderabad|secunderabad|ahmedabad|jaipur|kochi|cochin|coimbatore|indore|chandigarh|mohali|lucknow|nagpur|vadodara|surat|visakhapatnam|bhubaneswar|thiruvananthapuram|trivandrum|mysore|mysuru|mangalore|goa)\b/i;
+
+/** A place in India outside the reader's three markets. */
+export function isElsewhereInIndia(location: string): boolean {
+  return !INDIA_TARGET_CITY.test(location) && (INDIA_OTHER_CITY.test(location) || /\bindia\b/i.test(location));
+}
+
+export function isInIndiaTarget(location: string, context = ''): boolean {
+  if (INDIA_TARGET_CITY.test(location)) return true;
+  if (US_LOCATION.test(location) || NON_US_LOCATION.test(location) || NON_US_CITY.test(location) || /\bindia\b/i.test(location)) return false;
+  const flattened = context.replace(/[^\p{L}\p{N}]+/gu, ' ');
+  return INDIA_TARGET_CITY.test(flattened) && !US_LOCATION.test(flattened);
+}
+
 export const rolePolicies: Record<Profile, RolePolicy> = {
   // The technical digest already requires a student title and a target cycle,
   // which is a stricter test than this one and makes it redundant there.
   technical: { classifyRole: classifyCategory, requireStudentRole: true, requireCycle: true, requireGraduationFit: true, requireEarlyCareer: false },
-  finance: { classifyRole: classifyFinanceCategory, requireStudentRole: false, requireCycle: false, requireGraduationFit: false, requireEarlyCareer: true }
+  finance: { classifyRole: classifyFinanceCategory, requireStudentRole: false, requireCycle: false, requireGraduationFit: false, requireEarlyCareer: true },
+  // Early career is decided by classifyBusinessEmployment, which also has to
+  // turn internships away, so the generic test is off here.
+  business: { classifyRole: classifyBusinessCategory, requireStudentRole: false, requireCycle: false, requireGraduationFit: false, requireEarlyCareer: false, rejectNoSponsorship: true }
 };
 
 const cyclePoints: Record<Cycle, number> = { 'Summer 2027': 50, 'Fall 2026': 40, 'Winter 2027': 35, 'Spring 2027': 30, 'Later compatible': 15 };
-const categoryPoints: Record<Category, number> = { SWE: 30, 'ML/AI': 30, Quant: 20, 'GTM Eng': 15, Other: 10, IB: 30, 'PE/VC': 30, 'AM/WM': 28, 'Corp Fin': 20 };
+const categoryPoints: Record<Category, number> = { SWE: 30, 'ML/AI': 30, Quant: 20, 'GTM Eng': 15, Other: 10, IB: 30, 'PE/VC': 30, 'AM/WM': 28, 'Corp Fin': 20, Consulting: 30, 'Strategy/Ops': 28, 'Business Analyst': 26, 'Client Services': 20 };
 
 export function scoreJob(job: Pick<RawJob, 'postedAt' | 'location'> & { cycle: Cycle; category: Category; sponsorshipStatus: SponsorshipStatus; skills: string[]; watchlistPriority: number }): number {
   let score = cyclePoints[job.cycle] + categoryPoints[job.category] + Math.min(15, job.skills.length * 3) + job.watchlistPriority;

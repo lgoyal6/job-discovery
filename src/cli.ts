@@ -4,7 +4,7 @@ import { seed as seedH1bApprovals } from './seed-h1b-approvals.js';
 import { harvestBoardsFromSeenUrls, runDiscovery } from './discovery.js';
 import { runPipeline } from './pipeline.js';
 import { log } from './logger.js';
-import { activeProfile, financeDatabaseConfigured } from './config.js';
+import { activeProfile, profileDatabaseConfigured, profileEnvPrefix } from './config.js';
 import { sendDiscordAudit } from './discord-audit.js';
 
 function flag(name: string): string | undefined {
@@ -36,8 +36,8 @@ async function main(): Promise<void> {
     // a role the first was mailed: `jobs.sent_at` is one column and
     // `email_batches` carries no recipient. A dry run has no database to share,
     // so the check belongs here rather than in the config schema.
-    if (activeProfile !== 'technical' && !financeDatabaseConfigured) {
-      throw new Error(`JOB_PROFILE=${activeProfile} requires FINANCE_DATABASE_URL: sharing the technical database would consume its send state`);
+    if (!profileDatabaseConfigured) {
+      throw new Error(`JOB_PROFILE=${activeProfile} requires ${profileEnvPrefix}DATABASE_URL: sharing the technical database would consume its send state`);
     }
     const report = await runPipeline({ persistent: true });
     await sendDiscordAudit(report);

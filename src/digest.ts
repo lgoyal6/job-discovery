@@ -1,5 +1,5 @@
 import { activeProfile } from './config.js';
-import { INVESTING_CATEGORIES, isInUae } from './classification.js';
+import { INVESTING_CATEGORIES, isInIndiaTarget, isInUae } from './classification.js';
 import { applyLinkRank } from './normalization.js';
 import type { DigestJob, SourceResult } from './types.js';
 
@@ -128,7 +128,32 @@ function inUae(job: DigestJob): boolean {
   return isInUae(job.location ?? '', `${job.title} ${job.directApplyUrl ?? job.sourceUrl ?? ''}`);
 }
 
+function inIndia(job: DigestJob): boolean {
+  return isInIndiaTarget(job.location ?? '', `${job.title} ${job.directApplyUrl ?? job.sourceUrl ?? ''}`);
+}
+
+/**
+ * The business digest, US first and India second, which is the order its
+ * reader listed them in. The US half is split by the role families she named,
+ * so a run heavy in one family cannot bury the others. Postings that say they
+ * will not sponsor never reach here: she asked for them to be left out.
+ */
+function businessSections(sorted: DigestJob[]): Array<[string, DigestJob[]]> {
+  const us = sorted.filter(job => !inIndia(job));
+  const of = (...categories: string[]) => us.filter(job => categories.includes(job.category));
+  return [
+    ['US: Consulting', of('Consulting')],
+    ['US: Strategy and operations', of('Strategy/Ops')],
+    ['US: Corporate finance and FP&A', of('Corp Fin')],
+    ['US: Wealth management and private banking', of('AM/WM')],
+    ['US: Business analyst', of('Business Analyst')],
+    ['US: Client services', of('Client Services')],
+    ['India: Mumbai, Delhi NCR and Bengaluru', sorted.filter(inIndia)]
+  ];
+}
+
 function sectionsFor(sorted: DigestJob[]): Array<[string, DigestJob[]]> {
+  if (activeProfile === 'business') return businessSections(sorted);
   if (activeProfile !== 'finance') {
     return [
       ['Strong Summer 2027 matches', sorted.filter(job => job.cycle === 'Summer 2027' && job.sponsorshipStatus === 'SUPPORTED')],
@@ -177,6 +202,11 @@ function sectionsFor(sorted: DigestJob[]): Array<[string, DigestJob[]]> {
  * match. The technical digest is unchanged and still leads with its best match.
  */
 export function digestOrder(a: DigestJob, b: DigestJob): number {
+  if (activeProfile === 'business') {
+    // US ahead of India, then newest first, as the finance digest orders its
+    // two markets.
+    return Number(inIndia(a)) - Number(inIndia(b)) || postedDayKey(b) - postedDayKey(a) || b.score - a.score || a.company.localeCompare(b.company);
+  }
   if (activeProfile === 'finance') {
     // Same printed day, then best match first: within a day the clock time is
     // not shown, so ordering by it would be invisible and arbitrary.
@@ -208,8 +238,11 @@ export function buildDigest(jobs: DigestJob[], sourceRuns: SourceResult[], times
   // "0 roles" reads as noise and gets ignored, which defeats the point of
   // watching for an announcement weeks before the requisition exists.
   const dubaiCount = activeProfile === 'finance' ? jobs.filter(inUae).length : 0;
+  const indiaCount = activeProfile === 'business' ? jobs.filter(inIndia).length : 0;
   const subject = jobs.length
-    ? activeProfile === 'finance'
+    ? activeProfile === 'business'
+      ? `New business roles: ${jobs.length - indiaCount} US, ${indiaCount} India, ${displayTime}`
+      : activeProfile === 'finance'
       ? `New finance roles: ${dubaiCount} Dubai, ${jobs.length - dubaiCount} US, ${displayTime}`
       : `New technical internships: ${jobs.length} roles, ${displayTime}`
     : `Program page updates: ${programChanges.length} changed, ${displayTime}`;
@@ -223,7 +256,7 @@ export function buildDigest(jobs: DigestJob[], sourceRuns: SourceResult[], times
     ? `\n\nProgram page updates\n${programChanges.map(change => `- ${change.company}${change.label ? ` (${change.label})` : ''}: ${change.url}`).join('\n')}`
     : '';
   const failureText = degraded.length ? `\n\nSource failures or degraded coverage\n${degraded.map(value => `- ${value}`).join('\n')}` : '';
-  const ledgerNote = activeProfile === 'finance' ? '' : ' Notion was read for applied exclusions and was not modified.';
+  const ledgerNote = activeProfile !== 'technical' ? '' : ' Notion was read for applied exclusions and was not modified.';
   return {
     subject,
     html: `<main><p>${jobs.length} genuinely new eligible role${jobs.length === 1 ? '' : 's'} found.${ledgerNote}</p>${htmlSections}${changeHtml}${failureHtml}</main>`,

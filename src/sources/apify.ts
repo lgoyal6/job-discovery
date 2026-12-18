@@ -70,6 +70,12 @@ const SEARCHES: Record<Profile, { primary: string; secondary: string }> = {
   finance: {
     primary: 'finance internship summer 2027',
     secondary: 'investment banking summer analyst internship 2027'
+  },
+  // Only reached if BUSINESS_APIFY_TOKEN is ever set; without it the actor
+  // skips itself, which is how the business digest runs today.
+  business: {
+    primary: 'business analyst new grad 2027',
+    secondary: 'associate consultant strategy analyst entry level'
   }
 };
 

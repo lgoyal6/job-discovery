@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { config, loadCompanyAliases, loadVerifiedNonSponsors, loadSponsorshipPatterns, projectRoot, watchlistPath, activeProfile } from './config.js';
 import { applyLinkRank, buildAliasMap, canonicalizeUrl, canonicalKey, canonicalLocation, extractSourceJobId, locationBucket, normalizeCompany, normalizeText, requisitionSignature, titleSignature } from './normalization.js';
-import { NEW_GRAD_ROLE, classifyCycle, classifyEarlyCareer, classifyGraduation, classifyLocation, classifySponsorship, classifyUaeEmployment, classifyUaeHiring, classifyUaeRole, extractSkills, isInUae, scoreJob, STUDENT_ROLE, rolePolicies } from './classification.js';
+import { NEW_GRAD_ROLE, classifyCycle, classifyEarlyCareer, classifyGraduation, classifyLocation, classifySponsorship, classifyBusinessEmployment, classifyUaeEmployment, classifyUaeHiring, classifyUaeRole, extractSkills, isElsewhereInIndia, isInIndiaTarget, isInUae, scoreJob, STUDENT_ROLE, rolePolicies } from './classification.js';
 import { parseWatchlist, rotateWatchlist, type WatchlistCompany } from './watchlist.js';
 import type { ClassifiedJob, DigestJob, NotionExclusionSample, NotionExclusionSource, PipelineReport, RawJob, SourceAdapter, SourceResult } from './types.js';
 import { enrichSponsorship } from './enrichment.js';
@@ -177,16 +177,21 @@ export async function classifyRawJob(raw: RawJob, context: { aliases: Map<string
   // The finance reader is applying in Dubai first, so the UAE is the one place
   // outside the US that profile keeps. The technical digest is unchanged.
   const uae = activeProfile === 'finance' && isInUae(location, placeContext);
+  // The business reader is applying in the US and in three Indian markets.
+  const india = activeProfile === 'business' && isInIndiaTarget(location, placeContext);
   // Dubai is held to the six desks Ishita is applying to; the US keeps the
   // profile's own rules.
-  const role = uae ? classifyUaeRole(title, description) : policy.classifyRole(title, description);
-  const employment = uae ? classifyUaeEmployment(title, description) : undefined;
+  const role = uae ? classifyUaeRole(title, description) : policy.classifyRole(title, description, raw.company);
+  const employment = uae ? classifyUaeEmployment(title, description) : activeProfile === 'business' ? classifyBusinessEmployment(title, description) : undefined;
   const cycle = classifyCycle(title, description, raw.cycleHint ?? '');
   const graduation = classifyGraduation(title, description);
   const earlyCareer = classifyEarlyCareer(title, description, { uae });
   // H-1B wording means nothing to a Dubai role; whether it is open to someone
   // who is not a UAE national is the question that decides it there.
-  let sponsorship = uae ? classifyUaeHiring(title, description) : classifySponsorship(`${title}\n${description}`, context.patterns);
+  // Nor to a role in India, which needs no US visa at all.
+  let sponsorship = uae ? classifyUaeHiring(title, description)
+    : india ? { status: 'SUPPORTED' as const, evidence: 'India role: no US visa is involved.' }
+      : classifySponsorship(`${title}\n${description}`, context.patterns);
   const canonicalUrl = canonicalizeUrl(raw.directApplyUrl ?? raw.sourceUrl);
   const skills = extractSkills(`${title}\n${description}`);
   const normalizedTitle = normalizeText(title);
@@ -197,7 +202,7 @@ export async function classifyRawJob(raw: RawJob, context: { aliases: Map<string
   let rejectionReason: string | undefined;
   if (raw.status === 'CLOSED') rejectionReason = 'closed_or_expired';
   else if (policy.requireStudentRole && !STUDENT_ROLE.test(`${title} ${description}`)) rejectionReason = 'not_student_role';
-  else if (!place.eligible && !uae) rejectionReason = 'outside_us';
+  else if ((!place.eligible && !uae && !india) || (activeProfile === 'business' && !india && isElsewhereInIndia(location))) rejectionReason = 'outside_us';
   else if (policy.requireCycle && !cycle && !NEW_GRAD_ROLE.test(`${title} ${description}`)) rejectionReason = 'outside_target_cycles';
   else if (!role.eligible) rejectionReason = role.reason ?? 'not_technical';
   else if (policy.requireGraduationFit && !graduation.eligible) rejectionReason = 'graduation_incompatible';
@@ -211,6 +216,8 @@ export async function classifyRawJob(raw: RawJob, context: { aliases: Map<string
   const sourceJobId = raw.sourceJobId || extractSourceJobId(canonicalUrl);
   const sponsorshipOverride = context.sponsorshipOverrides?.find(override => override.companyNormalized === company.normalized && ((override.sourceJobId && override.sourceJobId === sourceJobId) || (override.canonicalUrl && canonicalizeUrl(override.canonicalUrl) === canonicalUrl)));
   if (sponsorshipOverride) sponsorship = { status: sponsorshipOverride.status, evidence: sponsorshipOverride.evidence };
+  // The business reader asked for these to be left out rather than listed last.
+  if (!rejectionReason && policy.rejectNoSponsorship && !india && sponsorship.status === 'UNSUPPORTED') rejectionReason = 'says_no_sponsorship';
   // A silent posting is not evidence either way, so ask whether the employer has
   // ever sponsored anyone. Absence is the signal, not the count: a company with
   // three approvals still sponsors, one with none in two full fiscal years
@@ -613,7 +620,10 @@ async function execute(options: RunOptions): Promise<PipelineReport> {
     return rows.filter(group => keep.has(group.display.canonicalKey));
   };
   const groups = capGroups(open, config.DIGEST_MAX_ROLES);
-  const unlikelyGroups = capGroups(unlikely, config.DIGEST_MAX_SPONSORSHIP_UNLIKELY);
+  // Zero for a reader who asked for no-sponsorship roles to be left out: the
+  // classifier drops the ones whose own text says so, and this drops the ones
+  // only the enrichment fetch found out about.
+  const unlikelyGroups = capGroups(unlikely, rolePolicies[activeProfile].rejectNoSponsorship ? 0 : config.DIGEST_MAX_SPONSORSHIP_UNLIKELY);
   const allGroups = [...groups, ...unlikelyGroups];
   // Every member goes into the batch even though one row represents them, so
   // each city still gets sent_at stamped. Dropping them here would leave them
