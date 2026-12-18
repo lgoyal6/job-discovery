@@ -19,7 +19,7 @@ Each successful cloud start must contain an `ok: true` migration record, the str
 
 ### One-time workflow import
 
-After creating the first n8n owner account, set `N8N_IMPORT_WORKFLOWS_ON_START=true` on the n8n service and deploy. Confirm one `n8n_workflow_import_complete` log record for each stable workflow ID the guard imports (`LakshJobDiscovery2h`, `LakshRezzyShortlist`, `FinanceJobDigest6h`, `BusinessJobDigest8h` and `LakshMarkApplied`), then set the variable back to `false`. `LakshJobDiscoveryErrorAlert` is imported outside the guard and so logs its own record on every deploy. The n8n CLI assigns imports to the owner's personal project, upserts by workflow ID, and forces them inactive. Never leave the switch enabled during routine deploys because imports intentionally deactivate existing matching workflows.
+After creating the first n8n owner account, set `N8N_IMPORT_WORKFLOWS_ON_START=true` on the n8n service and deploy. Confirm one `n8n_workflow_import_complete` log record for each stable workflow ID the guard imports (`LakshJobDiscovery2h`, `LakshRezzyShortlist`, `BusinessJobDigest8h` and `LakshMarkApplied`), then set the variable back to `false`. `LakshJobDiscoveryErrorAlert` is imported outside the guard and so logs its own record on every deploy. The n8n CLI assigns imports to the owner's personal project, upserts by workflow ID, and forces them inactive. Never leave the switch enabled during routine deploys because imports intentionally deactivate existing matching workflows.
 
 Recent source health:
 
@@ -50,8 +50,8 @@ whether exclusions came from live Notion or the database cache, counts suppresse
 postings by Applied, Ineligible and Duplicate, and samples up to three matches.
 `discord_audit_failed` is non-fatal and cannot block Gmail. The DM says whether an
 email batch was claimed, not whether Gmail later delivered it; delivery remains
-proven by `email_batches.status = 'SENT'`. Finance runs every eight hours at minute
-37 and business runs every eight hours at 04:07, 12:07 and 20:07 Pacific; neither sends
+proven by `email_batches.status = 'SENT'`. The finance digest (`FinanceJobDigest6h`) is retired and
+is switched off on every start. Business runs every eight hours at 04:07, 12:07 and 20:07 Pacific and does not send
 this technical Notion audit. Business needs `BUSINESS_EMAIL_TO` and its own
 `BUSINESS_DATABASE_URL` on the n8n service before its workflow is activated.
 

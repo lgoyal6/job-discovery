@@ -21,7 +21,9 @@ describe('exported n8n workflows', () => {
     // The entrypoint is what puts this workflow in n8n at all, and what keeps
     // the finance database on the same ordered migrations as the technical one.
     const entrypoint = await readFile(resolve(process.cwd(), 'scripts/railway-entrypoint.sh'), 'utf8');
-    expect(entrypoint).toContain('workflows/finance-digest-every-eight-hours.json');
+    // Retired: never imported again, and switched off on every start.
+    expect(entrypoint).not.toContain('workflows/finance-digest-every-eight-hours.json');
+    expect(entrypoint).toContain('n8n update:workflow --id=FinanceJobDigest6h --active=false');
     expect(entrypoint).toContain('JOB_PROFILE=finance node dist/cli.js migrate');
     expect(value.nodes.find((node: any) => node.type.endsWith('scheduleTrigger')).parameters.rule.interval[0].triggerAtMinute).toBe(37);
     expect(value.nodes.find((node: any) => node.name === 'Send Gmail Digest').credentials).toBeUndefined();
