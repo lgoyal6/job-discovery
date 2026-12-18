@@ -1,0 +1,204 @@
+{
+ "id": "BusinessJobDigest8h",
+ "name": "Business Job Digest - Every Eight Hours",
+ "nodes": [
+  {
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "7 4,12,20 * * *"
+      }
+     ]
+    }
+   },
+   "id": "519558f9-84d2-5b2a-b347-0263c0d54081",
+   "name": "Every Eight Hours",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    -620,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "command": "cd /opt/job-pipeline && JOB_PROFILE=business node dist/cli.js pipeline"
+   },
+   "id": "70d203e3-d0ed-5c29-8964-013f1c06f6db",
+   "name": "Run Deterministic Pipeline",
+   "type": "n8n-nodes-base.executeCommand",
+   "typeVersion": 1,
+   "position": [
+    -380,
+    0
+   ],
+   "retryOnFail": true,
+   "maxTries": 2,
+   "waitBetweenTries": 5000
+  },
+  {
+   "parameters": {
+    "jsCode": "const report = JSON.parse($json.stdout); return [{ json: report }];"
+   },
+   "id": "c8cbd773-1980-5a30-9894-9b308d0dbc0f",
+   "name": "Parse Pipeline Report",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    -140,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "strict"
+     },
+     "conditions": [
+      {
+       "id": "33beefb0-9046-52e9-a0fe-63da7b9a1f4c",
+       "leftValue": "={{ $json.shouldSend }}",
+       "rightValue": true,
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      },
+      {
+       "id": "ee230805-5039-5b65-95cb-4dce1864bfcb",
+       "leftValue": "={{ $json.subject ?? '' }}",
+       "rightValue": "",
+       "operator": {
+        "type": "string",
+        "operation": "notEmpty",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    }
+   },
+   "id": "f598b53c-802a-5f60-ad04-5cad63fefef4",
+   "name": "Has Claimed New Roles?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    100,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "resource": "message",
+    "operation": "send",
+    "sendTo": "={{ $json.emailTo }}",
+    "subject": "={{ $json.subject }}",
+    "emailType": "html",
+    "message": "={{ $json.html }}",
+    "options": {
+     "appendAttribution": false
+    }
+   },
+   "id": "d7a1c171-c6ee-5ccf-940a-a059f6ef9c6e",
+   "name": "Send Gmail Digest",
+   "type": "n8n-nodes-base.gmail",
+   "typeVersion": 2.1,
+   "position": [
+    340,
+    -100
+   ],
+   "retryOnFail": false
+  },
+  {
+   "parameters": {
+    "command": "=cd /opt/job-pipeline && JOB_PROFILE=business node dist/cli.js batch-sent --batch-key '{{ $('Parse Pipeline Report').item.json.batchKey }}' --message-id '{{ $json.id || $json.messageId || '' }}'"
+   },
+   "id": "1b23f32e-3438-52cc-90a3-2de72bd22c10",
+   "name": "Confirm Email Batch",
+   "type": "n8n-nodes-base.executeCommand",
+   "typeVersion": 1,
+   "position": [
+    580,
+    -100
+   ]
+  }
+ ],
+ "pinData": {},
+ "connections": {
+  "Every Eight Hours": {
+   "main": [
+    [
+     {
+      "node": "Run Deterministic Pipeline",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Run Deterministic Pipeline": {
+   "main": [
+    [
+     {
+      "node": "Parse Pipeline Report",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Parse Pipeline Report": {
+   "main": [
+    [
+     {
+      "node": "Has Claimed New Roles?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Has Claimed New Roles?": {
+   "main": [
+    [
+     {
+      "node": "Send Gmail Digest",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    []
+   ]
+  },
+  "Send Gmail Digest": {
+   "main": [
+    [
+     {
+      "node": "Confirm Email Batch",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "active": false,
+ "settings": {
+  "executionOrder": "v1",
+  "timezone": "America/Los_Angeles",
+  "saveManualExecutions": true,
+  "callerPolicy": "workflowsFromSameOwner",
+  "errorWorkflow": "LakshJobDiscoveryErrorAlert"
+ },
+ "versionId": "business-digest-v1",
+ "meta": {
+  "templateCredsSetupCompleted": false
+ },
+ "tags": []
+}

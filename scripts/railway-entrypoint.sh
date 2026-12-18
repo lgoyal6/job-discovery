@@ -16,6 +16,13 @@ if [ -n "${FINANCE_DATABASE_URL:-}" ] && [ -n "${FINANCE_EMAIL_TO:-}" ]; then
   printf '%s\n' '{"level":"info","event":"job_pipeline_migrations_complete","profile":"finance"}'
 fi
 
+# The business digest, the same way and for the same reasons.
+if [ -n "${BUSINESS_DATABASE_URL:-}" ] && [ -n "${BUSINESS_EMAIL_TO:-}" ]; then
+  JOB_PROFILE=business node dist/cli.js migrate
+  sleep 1
+  printf '%s\n' '{"level":"info","event":"job_pipeline_migrations_complete","profile":"business"}'
+fi
+
 if [ "${N8N_IMPORT_WORKFLOWS_ON_START:-false}" = "true" ]; then
   n8n import:workflow --input=/opt/job-pipeline/workflows/job-discovery-every-three-hours.json --activeState=false
   printf '%s\n' '{"level":"info","event":"n8n_workflow_import_complete","workflow_id":"LakshJobDiscovery2h","active":false}'
@@ -28,6 +35,10 @@ if [ "${N8N_IMPORT_WORKFLOWS_ON_START:-false}" = "true" ]; then
   # UI, deliberately, not in a deploy.
   n8n import:workflow --input=/opt/job-pipeline/workflows/finance-digest-every-eight-hours.json --activeState=false
   printf '%s\n' '{"level":"info","event":"n8n_workflow_import_complete","workflow_id":"FinanceJobDigest6h","active":false}'
+
+  # Inactive for the same reason: activating it mails the business reader.
+  n8n import:workflow --input=/opt/job-pipeline/workflows/business-digest-every-eight-hours.json --activeState=false
+  printf '%s\n' '{"level":"info","event":"n8n_workflow_import_complete","workflow_id":"BusinessJobDigest8h","active":false}'
 
   # Imported inactive like the others, then activated on its own line, because
   # --activeState takes only "false" or "fromJson" and this script runs under
