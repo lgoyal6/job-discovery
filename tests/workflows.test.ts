@@ -27,6 +27,20 @@ describe('exported n8n workflows', () => {
     expect(value.nodes.find((node: any) => node.name === 'Send Gmail Digest').credentials).toBeUndefined();
   });
 
+  it('ships an inactive business digest that runs every eight hours under its own profile, four hours out of phase with finance', async () => {
+    const value = await workflow('business-digest-every-eight-hours.json');
+    expect(value.active).toBe(false);
+    expect(value.id).toBe('BusinessJobDigest8h');
+    const trigger = value.nodes.find((node: any) => node.type.endsWith('scheduleTrigger')).parameters.rule.interval[0];
+    expect(trigger).toEqual({ field: 'cronExpression', expression: '7 4,12,20 * * *' });
+    const commands = value.nodes.filter((node: any) => node.type.endsWith('executeCommand')).map((node: any) => node.parameters.command);
+    expect(commands).toHaveLength(2);
+    for (const command of commands) expect(command).toContain('JOB_PROFILE=business');
+    const entrypoint = await readFile(resolve(process.cwd(), 'scripts/railway-entrypoint.sh'), 'utf8');
+    expect(entrypoint).toContain('workflows/business-digest-every-eight-hours.json');
+    expect(entrypoint).toContain('JOB_PROFILE=business node dist/cli.js migrate');
+  });
+
   it('keeps the failure alert inside the length Discord will accept', async () => {
     // Every alert for eighteen hours was rejected with
     //   400 {"message":"Invalid Form Body","code":50035,
