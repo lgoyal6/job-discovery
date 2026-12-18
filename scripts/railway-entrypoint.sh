@@ -32,11 +32,8 @@ if [ "${N8N_IMPORT_WORKFLOWS_ON_START:-false}" = "true" ]; then
 
   # Inactive like the schedule above it. SEND_EMAIL_ENABLED is true in
   # production, so activating this one mails a real person: that belongs in the
-  # UI, deliberately, not in a deploy.
-  n8n import:workflow --input=/opt/job-pipeline/workflows/finance-digest-every-eight-hours.json --activeState=false
-  printf '%s\n' '{"level":"info","event":"n8n_workflow_import_complete","workflow_id":"FinanceJobDigest6h","active":false}'
-
-  # Inactive for the same reason: activating it mails the business reader.
+  # UI, deliberately, not in a deploy. The finance digest is retired and is no
+  # longer imported; see the deactivation below.
   n8n import:workflow --input=/opt/job-pipeline/workflows/business-digest-every-eight-hours.json --activeState=false
   printf '%s\n' '{"level":"info","event":"n8n_workflow_import_complete","workflow_id":"BusinessJobDigest8h","active":false}'
 
@@ -51,6 +48,17 @@ if [ "${N8N_IMPORT_WORKFLOWS_ON_START:-false}" = "true" ]; then
   n8n import:workflow --input=/opt/job-pipeline/workflows/mark-applied-webhook.json --activeState=false
   n8n update:workflow --id=LakshMarkApplied --active=true
   printf '%s\n' '{"level":"info","event":"n8n_workflow_import_complete","workflow_id":"LakshMarkApplied","active":true}'
+fi
+
+# The finance digest is retired: its reader no longer wants it. Switched off on
+# every start rather than once in the UI, so no later import or click brings it
+# back by accident. Outside the import guard because that guard is off in
+# production, and non-fatal for the same reason as the alert below: a workflow
+# that is already gone must never stop n8n from starting.
+if n8n update:workflow --id=FinanceJobDigest6h --active=false; then
+  printf '%s\n' '{"level":"info","event":"n8n_workflow_deactivated","workflow_id":"FinanceJobDigest6h"}'
+else
+  printf '%s\n' '{"level":"warn","event":"n8n_workflow_deactivate_failed","workflow_id":"FinanceJobDigest6h"}'
 fi
 
 # Outside the guard above, and deliberately. That guard is off in production,
