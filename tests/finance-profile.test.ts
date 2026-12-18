@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { classifyCategory, classifyFinanceCategory, classifyLocation, rolePolicies } from '../src/classification.js';
+import { belongsToProfile } from '../src/config.js';
 
 describe('finance role rules', () => {
   it('keeps the front office', () => {
@@ -252,9 +253,9 @@ describe('profile isolation', () => {
     vi.stubEnv('JOB_PROFILE', 'finance');
     vi.stubEnv('FINANCE_EMAIL_TO', 'someone@example.edu');
     vi.stubEnv('FINANCE_DATABASE_URL', '');
-    const { activeProfile, financeDatabaseConfigured, config } = await import('../src/config.js');
+    const { activeProfile, profileDatabaseConfigured, config } = await import('../src/config.js');
     expect(activeProfile).toBe('finance');
-    expect(financeDatabaseConfigured).toBe(false);
+    expect(profileDatabaseConfigured).toBe(false);
     // The recipient is the point of the profile, so it must not fall back.
     expect(config.EMAIL_TO).toBe('someone@example.edu');
   });
@@ -545,7 +546,7 @@ describe('quant, split between the two digests', () => {
 });
 
 describe('which boards the finance reader gets', () => {
-  const boards = JSON.parse(readFileSync(resolve(process.cwd(), 'config/sources.json'), 'utf8')).ats as Array<{ company: string; profile?: string }>;
+  const boards = JSON.parse(readFileSync(resolve(process.cwd(), 'config/sources.json'), 'utf8')).ats as Array<{ company: string; profile?: string | string[] }>;
 
   // PIMCO sat in the config tagged technical-only, so the finance run never
   // opened one of the largest asset managers there is, and its whole 2027
@@ -569,7 +570,11 @@ describe('which boards the finance reader gets', () => {
   it('leaves the fintechs to the technical reader', () => {
     for (const company of ['Stripe', 'Coinbase', 'Robinhood', 'Affirm', 'Plaid']) {
       const board = boards.find(entry => entry.company === company);
-      if (board) expect(board.profile ?? 'technical', company).toBe('technical');
+      // The business digest may share these boards; the finance one may not.
+      if (board) {
+        expect(belongsToProfile(board.profile, 'technical'), company).toBe(true);
+        expect(belongsToProfile(board.profile, 'finance'), company).toBe(false);
+      }
     }
   });
 });

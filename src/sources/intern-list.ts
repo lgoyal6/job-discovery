@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { classifyCycle } from '../classification.js';
-import { activeProfile, config, projectRoot } from '../config.js';
+import { belongsToProfile, config, projectRoot } from '../config.js';
 import { extractText } from '../enrichment.js';
 import { fetchWithPolicy } from '../http.js';
 import { log } from '../logger.js';
@@ -9,7 +9,7 @@ import { SafeSource } from './base.js';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
-const sourceConfigSchema = z.object({ community: z.array(z.object({ name: z.string(), url: z.string().url(), format: z.string(), cycle: z.string().optional(), profile: z.enum(['technical', 'finance']).default('technical') })) });
+const sourceConfigSchema = z.object({ community: z.array(z.object({ name: z.string(), url: z.string().url(), format: z.string(), cycle: z.string().optional(), profile: z.union([z.enum(['technical', 'finance', 'business']), z.array(z.enum(['technical', 'finance', 'business']))]).default('technical') })) });
 export type InternListConfig = { name: string; url: string; cycle?: string };
 
 // Three pages of a hundred is the whole list. The bound is here so a markup
@@ -164,6 +164,6 @@ export class InternListSource extends SafeSource {
 export async function loadInternListSources(): Promise<InternListSource[]> {
   const json = JSON.parse(await readFile(resolve(projectRoot, 'config/sources.json'), 'utf8'));
   return sourceConfigSchema.parse(json).community
-    .filter(source => source.format === 'intern-list' && source.profile === activeProfile)
+    .filter(source => source.format === 'intern-list' && belongsToProfile(source.profile))
     .map(source => new InternListSource({ name: source.name, url: source.url, cycle: source.cycle }));
 }

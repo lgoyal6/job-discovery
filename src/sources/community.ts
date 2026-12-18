@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { activeProfile, config, projectRoot } from '../config.js';
+import { belongsToProfile, config, projectRoot } from '../config.js';
 import { fetchWithPolicy } from '../http.js';
 import type { RawJob } from '../types.js';
 import { SafeSource } from './base.js';
@@ -11,7 +11,7 @@ import { extractSourceJobId } from '../normalization.js';
 // full README (these run 50-160 KB) never does.
 const EMPTY_PARSE_MIN_BYTES = 2000;
 
-const sourceConfigSchema = z.object({ community: z.array(z.object({ name: z.string(), url: z.string().url(), format: z.enum(['markdown', 'html', 'intern-list']), cycle: z.string().optional(), profile: z.enum(['technical', 'finance']).default('technical') })) });
+const sourceConfigSchema = z.object({ community: z.array(z.object({ name: z.string(), url: z.string().url(), format: z.enum(['markdown', 'html', 'intern-list']), cycle: z.string().optional(), profile: z.union([z.enum(['technical', 'finance', 'business']), z.array(z.enum(['technical', 'finance', 'business']))]).default('technical') })) });
 export type CommunityConfig = z.infer<typeof sourceConfigSchema>['community'][number];
 
 function cleanCell(cell: string): string {
@@ -247,6 +247,6 @@ export async function loadCommunitySources(): Promise<CommunitySource[]> {
   // by the technical rules and vice versa, so fetching either in the other's run
   // is only cost.
   return sourceConfigSchema.parse(json).community
-    .filter(source => source.format !== 'intern-list' && source.profile === activeProfile)
+    .filter(source => source.format !== 'intern-list' && belongsToProfile(source.profile))
     .map(source => new CommunitySource(source));
 }

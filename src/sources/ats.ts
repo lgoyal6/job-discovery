@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { STUDENT_ROLE } from '../classification.js';
-import { activeProfile, config } from '../config.js';
+import { belongsToProfile, config, type Profile } from '../config.js';
 import { fetchWithPolicy } from '../http.js';
 import type { RawJob } from '../types.js';
 import { SafeSource } from './base.js';
@@ -23,7 +23,9 @@ type AtsBoard =
 // the trading firms and the investment managers whose boards carry roles each
 // reader wants: a quant internship belongs in either digest, and fetching the
 // board twice is the only alternative.
-export type AtsConfig = AtsBoard & { profile?: 'technical' | 'finance' | 'both' };
+// A list names every digest the board serves, which is how the business digest
+// shares a board with either of the other two without a "both" for every pair.
+export type AtsConfig = AtsBoard & { profile?: Profile | 'both' | Array<Profile | 'both'> };
 
 // nullish, not optional: Greenhouse sends first_published as an explicit null
 // on a posting it has never published (a draft promoted in place, typically).
@@ -405,6 +407,6 @@ export async function loadAtsSources(): Promise<AtsSource[]> {
   // own boards and the shared ones, and none of the rest: the Greenhouse pass
   // alone is 300 MB, and the finance rules would reject every posting in it.
   return (raw.ats ?? [])
-    .filter(source => source.profile === 'both' || (source.profile ?? 'technical') === activeProfile)
+    .filter(source => belongsToProfile(source.profile))
     .map(source => new AtsSource(source));
 }

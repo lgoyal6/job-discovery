@@ -238,19 +238,37 @@ export type AppConfig = z.infer<typeof envSchema>;
  * consumed for everybody; two profiles against one database would mean the
  * second reader silently never sees a role the first was mailed.
  */
-export type Profile = 'technical' | 'finance';
-export const activeProfile: Profile = process.env.JOB_PROFILE === 'finance' ? 'finance' : 'technical';
-export const financeDatabaseConfigured = Boolean(process.env.FINANCE_DATABASE_URL);
+export type Profile = 'technical' | 'finance' | 'business';
+export const activeProfile: Profile = process.env.JOB_PROFILE === 'finance' || process.env.JOB_PROFILE === 'business' ? process.env.JOB_PROFILE : 'technical';
+
+/**
+ * The prefix each non-technical profile reads its own recipient, database and
+ * paid account from: FINANCE_EMAIL_TO, BUSINESS_DATABASE_URL and so on.
+ *
+ * The business profile is a third reader, Sukhmanni: full-time consulting,
+ * strategy, operations, business analysis, corporate finance and wealth
+ * management roles in the US and India. Same isolation as finance, for the same
+ * reason.
+ */
+export const profileEnvPrefix = activeProfile === 'technical' ? '' : `${activeProfile.toUpperCase()}_`;
+export const profileDatabaseConfigured = activeProfile === 'technical' || Boolean(process.env[`${profileEnvPrefix}DATABASE_URL`]);
+
+/** Whether a source tagged for `tagged` belongs to the running profile. "both" predates the third profile and still means technical and finance. */
+export function belongsToProfile(tagged: string | string[] | undefined, profile: Profile = activeProfile): boolean {
+  const tags = Array.isArray(tagged) ? tagged : [tagged ?? 'technical'];
+  return tags.some(tag => tag === profile || (tag === 'both' && profile !== 'business'));
+}
 
 function profileEnv(): Record<string, string | undefined> {
   if (activeProfile === 'technical') return process.env;
   // The whole point of this profile is that it mails someone else. Falling back
   // to EMAIL_TO would send their digest to the technical recipient instead.
-  if (!process.env.FINANCE_EMAIL_TO) throw new Error('JOB_PROFILE=finance requires FINANCE_EMAIL_TO');
+  const emailTo = process.env[`${profileEnvPrefix}EMAIL_TO`];
+  if (!emailTo) throw new Error(`JOB_PROFILE=${activeProfile} requires ${profileEnvPrefix}EMAIL_TO`);
   return {
     ...process.env,
-    EMAIL_TO: process.env.FINANCE_EMAIL_TO,
-    DATABASE_URL: process.env.FINANCE_DATABASE_URL ?? process.env.DATABASE_URL,
+    EMAIL_TO: emailTo,
+    DATABASE_URL: process.env[`${profileEnvPrefix}DATABASE_URL`] ?? process.env.DATABASE_URL,
     // Its own Apify account, and no fallback, for the same reason the recipient
     // has none: the free plan grants $5 a month, does not roll it over, and
     // blocks the account for the rest of the cycle once it is spent. Falling
@@ -258,7 +276,7 @@ function profileEnv(): Record<string, string | undefined> {
     // reader's budget, and one profile could take the other's paid sources down
     // with it. Absent the variable the Apify sources skip themselves, which they
     // already know how to do.
-    APIFY_TOKEN: process.env.FINANCE_APIFY_TOKEN
+    APIFY_TOKEN: process.env[`${profileEnvPrefix}APIFY_TOKEN`]
   };
 }
 

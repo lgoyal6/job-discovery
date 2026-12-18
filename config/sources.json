@@ -152,7 +152,11 @@
     {
       "type": "ashby",
       "board": "openai",
-      "company": "OpenAI"
+      "company": "OpenAI",
+      "profile": [
+        "technical",
+        "business"
+      ]
     },
     {
       "type": "ashby",
@@ -172,7 +176,11 @@
     {
       "type": "greenhouse",
       "company": "Affirm",
-      "board": "affirm"
+      "board": "affirm",
+      "profile": [
+        "technical",
+        "business"
+      ]
     },
     {
       "type": "greenhouse",
@@ -187,7 +195,11 @@
     {
       "type": "greenhouse",
       "company": "Anthropic",
-      "board": "anthropic"
+      "board": "anthropic",
+      "profile": [
+        "technical",
+        "business"
+      ]
     },
     {
       "type": "greenhouse",
@@ -214,12 +226,20 @@
     {
       "type": "greenhouse",
       "company": "Block",
-      "board": "block"
+      "board": "block",
+      "profile": [
+        "technical",
+        "business"
+      ]
     },
     {
       "type": "greenhouse",
       "company": "Brex",
-      "board": "brex"
+      "board": "brex",
+      "profile": [
+        "technical",
+        "business"
+      ]
     },
     {
       "type": "greenhouse",
@@ -229,7 +249,11 @@
     {
       "type": "greenhouse",
       "company": "Carta",
-      "board": "carta"
+      "board": "carta",
+      "profile": [
+        "technical",
+        "business"
+      ]
     },
     {
       "type": "ashby",
@@ -245,7 +269,11 @@
     {
       "type": "greenhouse",
       "company": "Chime",
-      "board": "chime"
+      "board": "chime",
+      "profile": [
+        "technical",
+        "business"
+      ]
     },
     {
       "type": "greenhouse",
@@ -305,7 +333,11 @@
     {
       "type": "greenhouse",
       "company": "Databricks",
-      "board": "databricks"
+      "board": "databricks",
+      "profile": [
+        "technical",
+        "business"
+      ]
     },
     {
       "type": "greenhouse",
@@ -380,7 +412,11 @@
     {
       "type": "greenhouse",
       "company": "Flexport",
-      "board": "flexport"
+      "board": "flexport",
+      "profile": [
+        "technical",
+        "business"
+      ]
     },
     {
       "type": "greenhouse",
@@ -463,7 +499,11 @@
     {
       "type": "greenhouse",
       "company": "Mercury",
-      "board": "mercury"
+      "board": "mercury",
+      "profile": [
+        "technical",
+        "business"
+      ]
     },
     {
       "type": "lever",
@@ -539,7 +579,11 @@
     {
       "type": "ashby",
       "company": "Plaid",
-      "board": "plaid"
+      "board": "plaid",
+      "profile": [
+        "technical",
+        "business"
+      ]
     },
     {
       "type": "greenhouse",
@@ -560,7 +604,11 @@
     {
       "type": "ashby",
       "company": "Ramp",
-      "board": "ramp"
+      "board": "ramp",
+      "profile": [
+        "technical",
+        "business"
+      ]
     },
     {
       "type": "greenhouse",
@@ -580,7 +628,11 @@
     {
       "type": "greenhouse",
       "company": "Robinhood",
-      "board": "robinhood"
+      "board": "robinhood",
+      "profile": [
+        "technical",
+        "business"
+      ]
     },
     {
       "type": "greenhouse",
@@ -605,7 +657,11 @@
     {
       "type": "greenhouse",
       "company": "Scale AI",
-      "board": "scaleai"
+      "board": "scaleai",
+      "profile": [
+        "technical",
+        "business"
+      ]
     },
     {
       "type": "greenhouse",
@@ -656,7 +712,11 @@
     {
       "type": "greenhouse",
       "company": "SoFi",
-      "board": "sofi"
+      "board": "sofi",
+      "profile": [
+        "technical",
+        "business"
+      ]
     },
     {
       "type": "greenhouse",
@@ -671,7 +731,11 @@
     {
       "type": "greenhouse",
       "company": "Stripe",
-      "board": "stripe"
+      "board": "stripe",
+      "profile": [
+        "technical",
+        "business"
+      ]
     },
     {
       "type": "ashby",
@@ -909,7 +973,11 @@
       "type": "oracle",
       "host": "https://egug.fa.us2.oraclecloud.com",
       "site": "CX_1",
-      "company": "American Express"
+      "company": "American Express",
+      "profile": [
+        "technical",
+        "business"
+      ]
     },
     {
       "type": "workday",
@@ -917,7 +985,10 @@
       "tenant": "blackrock",
       "site": "BlackRock_Professional",
       "company": "BlackRock",
-      "profile": "finance"
+      "profile": [
+        "finance",
+        "business"
+      ]
     },
     {
       "type": "workday",
@@ -925,7 +996,10 @@
       "tenant": "blackstone",
       "site": "Blackstone_Campus_Careers",
       "company": "Blackstone",
-      "profile": "finance"
+      "profile": [
+        "finance",
+        "business"
+      ]
     },
     {
       "type": "workday",
@@ -973,7 +1047,10 @@
       "tenant": "fmr",
       "site": "FidelityCareers",
       "company": "Fidelity Investments",
-      "profile": "finance"
+      "profile": [
+        "finance",
+        "business"
+      ]
     },
     {
       "type": "workday",
@@ -981,7 +1058,10 @@
       "tenant": "ms",
       "site": "External",
       "company": "Morgan Stanley",
-      "profile": "finance"
+      "profile": [
+        "finance",
+        "business"
+      ]
     },
     {
       "type": "workday",
@@ -1949,7 +2029,10 @@
       "tenant": "capitalone",
       "site": "Capital_One",
       "company": "Capital One",
-      "profile": "technical"
+      "profile": [
+        "technical",
+        "business"
+      ]
     },
     {
       "type": "workday",
@@ -2332,21 +2415,30 @@
       "host": "https://jpmc.fa.oraclecloud.com",
       "site": "CX_1001",
       "company": "JP Morgan Chase",
-      "profile": "both"
+      "profile": [
+        "both",
+        "business"
+      ]
     },
     {
       "type": "oracle",
       "host": "https://jpmc.fa.oraclecloud.com",
       "site": "CX_1",
       "company": "JPMorganChase",
-      "profile": "both"
+      "profile": [
+        "both",
+        "business"
+      ]
     },
     {
       "type": "oracle",
       "host": "https://jpmc.fa.oraclecloud.com",
       "site": "CX_2001",
       "company": "JPMorganChase",
-      "profile": "finance"
+      "profile": [
+        "finance",
+        "business"
+      ]
     },
     {
       "type": "workday",
@@ -2648,7 +2740,10 @@
       "tenant": "pimco",
       "site": "pimco-careers",
       "company": "PIMCO",
-      "profile": "both"
+      "profile": [
+        "both",
+        "business"
+      ]
     },
     {
       "type": "workday",
@@ -2848,7 +2943,10 @@
       "tenant": "wf",
       "site": "WellsFargoJobs",
       "company": "Wells Fargo",
-      "profile": "finance"
+      "profile": [
+        "finance",
+        "business"
+      ]
     },
     {
       "type": "smartrecruiters",
@@ -3133,7 +3231,10 @@
       "host": "https://citi.wd5.myworkdayjobs.com",
       "tenant": "citi",
       "company": "Citi",
-      "profile": "finance"
+      "profile": [
+        "finance",
+        "business"
+      ]
     },
     {
       "type": "greenhouse",
@@ -3467,7 +3568,10 @@
       "host": "https://wf.wd1.myworkdayjobs.com",
       "tenant": "wf",
       "company": "Wells Fargo",
-      "profile": "finance"
+      "profile": [
+        "finance",
+        "business"
+      ]
     },
     {
       "type": "workday",
@@ -3515,7 +3619,10 @@
       "tenant": "ghr",
       "site": "lateral-us",
       "company": "Bank of America",
-      "profile": "both"
+      "profile": [
+        "both",
+        "business"
+      ]
     },
     {
       "type": "workday",
@@ -3666,7 +3773,10 @@
       "host": "https://visa.wd5.myworkdayjobs.com",
       "tenant": "visa",
       "company": "Visa",
-      "profile": "both"
+      "profile": [
+        "both",
+        "business"
+      ]
     },
     {
       "type": "workday",
@@ -3817,7 +3927,10 @@
       "host": "https://accenture.wd103.myworkdayjobs.com",
       "tenant": "accenture",
       "company": "Accenture",
-      "profile": "both"
+      "profile": [
+        "both",
+        "business"
+      ]
     },
     {
       "type": "workday",
@@ -4102,13 +4215,19 @@
       "type": "phenom",
       "host": "careers.mastercard.com",
       "company": "Mastercard",
-      "profile": "both"
+      "profile": [
+        "both",
+        "business"
+      ]
     },
     {
       "type": "phenom",
       "host": "careers.bcg.com",
       "company": "Boston Consulting Group",
-      "profile": "both"
+      "profile": [
+        "both",
+        "business"
+      ]
     },
     {
       "type": "phenom",
@@ -4257,6 +4376,18 @@
       "site": "Search",
       "company": "3M",
       "profile": "both"
+    },
+    {
+      "type": "ashby",
+      "board": "rogo",
+      "company": "Rogo",
+      "profile": "business"
+    },
+    {
+      "type": "greenhouse",
+      "board": "alphasense",
+      "company": "AlphaSense",
+      "profile": "business"
     }
   ],
   "linkedin": [
@@ -4461,6 +4592,158 @@
       "keywords": "sales and trading",
       "location": "United Arab Emirates",
       "profile": "finance",
+      "pages": 4,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-business-analyst",
+      "keywords": "business analyst new grad",
+      "location": "United States",
+      "profile": "business",
+      "pages": 5,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-associate-consultant",
+      "keywords": "associate consultant",
+      "location": "United States",
+      "profile": "business",
+      "pages": 5,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-management-consulting",
+      "keywords": "management consulting analyst",
+      "location": "United States",
+      "profile": "business",
+      "pages": 5,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-strategy-analyst",
+      "keywords": "strategy analyst",
+      "location": "United States",
+      "profile": "business",
+      "pages": 5,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-corporate-strategy",
+      "keywords": "corporate strategy associate",
+      "location": "United States",
+      "profile": "business",
+      "pages": 5,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-business-operations",
+      "keywords": "business operations analyst",
+      "location": "United States",
+      "profile": "business",
+      "pages": 5,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-operations-analyst",
+      "keywords": "operations analyst new grad",
+      "location": "United States",
+      "profile": "business",
+      "pages": 5,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-financial-analyst",
+      "keywords": "financial analyst entry level",
+      "location": "United States",
+      "profile": "business",
+      "pages": 5,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-fpa-analyst",
+      "keywords": "FP&A analyst",
+      "location": "United States",
+      "profile": "business",
+      "pages": 5,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-private-banking",
+      "keywords": "private banking analyst",
+      "location": "United States",
+      "profile": "business",
+      "pages": 5,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-wealth-management",
+      "keywords": "wealth management analyst",
+      "location": "United States",
+      "profile": "business",
+      "pages": 5,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-client-service",
+      "keywords": "client service analyst",
+      "location": "United States",
+      "profile": "business",
+      "pages": 5,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-analyst-program",
+      "keywords": "analyst development program",
+      "location": "United States",
+      "profile": "business",
+      "pages": 5,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-india-business-analyst",
+      "keywords": "business analyst",
+      "location": "India",
+      "profile": "business",
+      "pages": 4,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-india-strategy-analyst",
+      "keywords": "strategy analyst",
+      "location": "India",
+      "profile": "business",
+      "pages": 4,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-india-associate-consultant",
+      "keywords": "associate consultant",
+      "location": "India",
+      "profile": "business",
+      "pages": 4,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-india-financial-analyst",
+      "keywords": "financial analyst",
+      "location": "India",
+      "profile": "business",
+      "pages": 4,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-india-wealth-management",
+      "keywords": "wealth management",
+      "location": "India",
+      "profile": "business",
+      "pages": 4,
+      "fullTimeOnly": true
+    },
+    {
+      "name": "linkedin:business-india-business-operations",
+      "keywords": "business operations",
+      "location": "India",
+      "profile": "business",
       "pages": 4,
       "fullTimeOnly": true
     }
