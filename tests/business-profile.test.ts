@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { classifyBusinessCategory, classifyBusinessEmployment, isInIndiaTarget, minimumYearsOfExperience, rolePolicies } from '../src/classification.js';
-import { experienceGate } from '../src/pipeline.js';
+import { experienceGate, postedWithin } from '../src/pipeline.js';
 import { belongsToProfile } from '../src/config.js';
 import type { DigestJob, RawJob } from '../src/types.js';
 
@@ -96,6 +96,15 @@ describe('who a business role is open to', () => {
     // The firm's age, not the ask: both came off postings she was sent.
     expect(minimumYearsOfExperience('The company has 75 years of investment experience. 2+ years of experience in M&A.')).toBe(2);
     expect(minimumYearsOfExperience('Built on 30 years of experience serving utilities.')).toBeUndefined();
+  });
+
+  it('sends nothing posted more than a week ago', () => {
+    expect(rolePolicies.business.maxPostingAgeDays).toBe(7);
+    expect(rolePolicies.technical.maxPostingAgeDays).toBeUndefined();
+    const now = new Date('2026-12-19T12:00:00Z');
+    expect(postedWithin('2026-12-13T00:00:00Z', 7, now)).toBe(true);
+    expect(postedWithin('2026-12-11T00:00:00Z', 7, now)).toBe(false);
+    expect(postedWithin(undefined, 7, now)).toBe(true);
   });
 
   it('holds a row back until its posting is read, then caps experience at two years', () => {
