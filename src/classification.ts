@@ -571,6 +571,12 @@ export interface RolePolicy {
   requireEarlyCareer: boolean;
   /** Whether a US posting that says it will not sponsor is dropped rather than listed last. */
   rejectNoSponsorship?: boolean;
+  /**
+   * The most years of experience a role may ask for. Set, it also holds a row
+   * back until its posting has been fetched and read, since most rows arrive
+   * as a title alone and a title cannot say "5+ years".
+   */
+  maxExperienceYears?: number;
 }
 
 // What Ishita is applying for in Dubai, and only in Dubai: a permanent,
@@ -705,8 +711,22 @@ const BUSINESS_INTERNSHIP = /\b(?:interns?(?:hips?)?|co-?ops?|summer (?:analyst|
 // a sentence many open postings carry.
 const PAST_INTERNS_ONLY = /\b(?:only (?:open|available) to|exclusively for|restricted to|limited to|reserved for)\s+(?:our\s+)?(?:current|former|past|previous|returning)\s+(?:\w+\s+){0,2}interns?\b|\b(?:former|past|previous|returning)\s+(?:\w+\s+){0,2}interns?\s+only\b|\breturning (?:interns?|summer analysts?)\b/i;
 // The smallest number of years a posting asks for, read from its first
-// requirement, so "2-4 years" reads as two and is kept.
-const YEARS_OF_EXPERIENCE = /\b(\d{1,2})\s*(?:\+|(?:-|–|to)\s*\d{1,2})?\s*(?:years?|yrs?)(?:\s+of)?\s+(?:\w+\s+){0,3}experience\b/i;
+// requirement, so "2-4 years" reads as two and is kept. Allows "3+ years'
+// experience", "3 or more years of FP&A, finance experience" and "2-4+ years".
+const YEARS_OF_EXPERIENCE = /\b(\d{1,2})\s*(?:\+|(?:-|–|to)\s*\d{1,2}\+?|or more)?\s*(?:years?|yrs?)'?(?:\s+of)?\s+(?:[\w&,/-]+\s+){0,4}experience\b/gi;
+
+/**
+ * The minimum years of experience a posting's text asks for, if it states one.
+ * Numbers above fifteen are the company's own history ("75 years of investment
+ * experience", "30 years of experience serving utilities"), not a requirement.
+ */
+export function minimumYearsOfExperience(text: string): number | undefined {
+  for (const match of text.matchAll(YEARS_OF_EXPERIENCE)) {
+    const years = Number(match[1]);
+    if (years <= 15) return years;
+  }
+  return undefined;
+}
 const BUSINESS_EARLY_CAREER_BODY = /\b(?:new grad(?:uate)?s?|recent grad(?:uate)?s?|entry[ -]level|early careers?|campus|graduating (?:in|by)|class of 2027|mba|master'?s (?:degree|students?|graduates?)|0\s*(?:-|–|to)\s*[1-3]\s*years?)\b/i;
 
 /**
@@ -728,8 +748,8 @@ export function classifyBusinessEmployment(title: string, description = ''): { e
   // their two-to-four-year lateral seats.
   const lateral = title.match(/\bexperienced (?:hire|associate|professional)s?\b/i);
   if (lateral) return { eligible: false, reason: 'not_open_to_a_student_or_new_grad', evidence: `A lateral hire: "${lateral[0]}".` };
-  const years = YEARS_OF_EXPERIENCE.exec(text);
-  if (years && Number(years[1]) >= 3) return { eligible: false, reason: 'not_open_to_a_student_or_new_grad', evidence: `The posting asks for ${years[0].trim()}.` };
+  const years = minimumYearsOfExperience(text);
+  if (years !== undefined && years >= 3) return { eligible: false, reason: 'not_open_to_a_student_or_new_grad', evidence: `The posting asks for at least ${years} years of experience.` };
   if (EARLY_CAREER.test(title) || CLASS_YEAR_ROLE.test(title)) return { eligible: true, evidence: 'The title names a graduate programme, a class year or an entry-level role.' };
   if (BUSINESS_JUNIOR_TITLE.test(title)) return { eligible: true, evidence: 'Analyst, associate or consultant title with no requirement above two years.' };
   if (BUSINESS_EARLY_CAREER_BODY.test(description)) return { eligible: true, evidence: 'The posting describes an entry-level or new-graduate role.' };
@@ -770,7 +790,7 @@ export const rolePolicies: Record<Profile, RolePolicy> = {
   finance: { classifyRole: classifyFinanceCategory, requireStudentRole: false, requireCycle: false, requireGraduationFit: false, requireEarlyCareer: true },
   // Early career is decided by classifyBusinessEmployment, which also has to
   // turn internships away, so the generic test is off here.
-  business: { classifyRole: classifyBusinessCategory, requireStudentRole: false, requireCycle: false, requireGraduationFit: false, requireEarlyCareer: false, rejectNoSponsorship: true }
+  business: { classifyRole: classifyBusinessCategory, requireStudentRole: false, requireCycle: false, requireGraduationFit: false, requireEarlyCareer: false, rejectNoSponsorship: true, maxExperienceYears: 2 }
 };
 
 const cyclePoints: Record<Cycle, number> = { 'Summer 2027': 50, 'Fall 2026': 40, 'Winter 2027': 35, 'Spring 2027': 30, 'Later compatible': 15 };

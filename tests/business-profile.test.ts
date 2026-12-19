@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { classifyBusinessCategory, classifyBusinessEmployment, isInIndiaTarget, rolePolicies } from '../src/classification.js';
+import { classifyBusinessCategory, classifyBusinessEmployment, isInIndiaTarget, minimumYearsOfExperience, rolePolicies } from '../src/classification.js';
+import { experienceGate } from '../src/pipeline.js';
 import { belongsToProfile } from '../src/config.js';
 import type { DigestJob, RawJob } from '../src/types.js';
 
@@ -82,6 +83,34 @@ describe('who a business role is open to', () => {
     expect(classifyBusinessEmployment('Financial Analyst', '2-4 years of experience in FP&A.').eligible).toBe(true);
     expect(classifyBusinessEmployment('Financial Analyst', 'Requires 3+ years of relevant experience.')).toMatchObject({ eligible: false });
     expect(classifyBusinessEmployment('Strategy Analyst', 'Minimum 5 years experience.')).toMatchObject({ eligible: false });
+    expect(classifyBusinessEmployment('Financial Analyst', "3+ years' experience in corporate finance.")).toMatchObject({ eligible: false });
+  });
+
+  it('reads the experience a posting asks for in the ways postings write it', () => {
+    expect(minimumYearsOfExperience('2 to 4 years of work experience, either in sales or banking')).toBe(2);
+    expect(minimumYearsOfExperience("3+ years' experience in FP&A")).toBe(3);
+    expect(minimumYearsOfExperience('5 or more years of FP&A, finance experience')).toBe(5);
+    expect(minimumYearsOfExperience('2-4+ years of relevant experience')).toBe(2);
+    expect(minimumYearsOfExperience('0-2 years of experience')).toBe(0);
+    expect(minimumYearsOfExperience('Join a two-year rotational program.')).toBeUndefined();
+    // The firm's age, not the ask: both came off postings she was sent.
+    expect(minimumYearsOfExperience('The company has 75 years of investment experience. 2+ years of experience in M&A.')).toBe(2);
+    expect(minimumYearsOfExperience('Built on 30 years of experience serving utilities.')).toBeUndefined();
+  });
+
+  it('holds a row back until its posting is read, then caps experience at two years', () => {
+    const ceiling = rolePolicies.business.maxExperienceYears;
+    expect(ceiling).toBe(2);
+    expect(experienceGate(undefined, ceiling)).toBe('unread');
+    // LinkedIn answered 429: not read, so it waits for a retry.
+    expect(experienceGate({ httpOk: false }, ceiling)).toBe('unread');
+    expect(experienceGate({ httpOk: true, minExperienceYears: 3 }, ceiling)).toBe('over_ceiling');
+    expect(experienceGate({ httpOk: true, minExperienceYears: 2 }, ceiling)).toBe('pass');
+    // Read, and no number stated: most entry-level postings never give one.
+    expect(experienceGate({ httpOk: true }, ceiling)).toBe('pass');
+    // The other digests have no ceiling and are unchanged.
+    expect(rolePolicies.technical.maxExperienceYears).toBeUndefined();
+    expect(experienceGate(undefined, rolePolicies.technical.maxExperienceYears)).toBe('pass');
   });
 
   it('turns away a class she cannot join and anything temporary', () => {
