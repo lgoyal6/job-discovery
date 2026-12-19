@@ -229,4 +229,17 @@ describe('the business digest', () => {
     expect(digest.subject).toMatch(/^New business roles: 2 US, 1 India, /);
     expect(digest.html).not.toContain('Notion');
   });
+
+  it("leaves out the graduation hint, which is Laksh's June 2028 resume date", async () => {
+    vi.resetModules();
+    vi.stubEnv('JOB_PROFILE', 'business');
+    vi.stubEnv('BUSINESS_EMAIL_TO', 'reader@example.edu');
+    const { buildDigest } = await import('../src/digest.js');
+    const digest = buildDigest([role({ title: 'Strategy Analyst', graduationClaim: 'JUNE_2028' })], []);
+    for (const body of [digest.html, digest.text]) {
+      expect(body).not.toContain('Claim graduation');
+      expect(body).not.toContain('2028');
+      expect(body).toContain('ref ');
+    }
+  });
 });
