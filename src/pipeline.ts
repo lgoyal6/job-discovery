@@ -329,6 +329,13 @@ export function collapseByRequisition(jobs: DigestJob[]): RequisitionGroup[] {
  * source that carried a description and 91 from one that did not, and that gap
  * decided the order of the digest and which roles the cap reached at all.
  */
+/** Whether a posting date is within the last `days` days. Undated postings pass. */
+export function postedWithin(postedAt: string | undefined, days: number, now: Date): boolean {
+  const posted = postedAt ? Date.parse(postedAt) : Number.NaN;
+  if (Number.isNaN(posted)) return true;
+  return now.getTime() - posted <= days * 24 * 60 * 60 * 1000;
+}
+
 /**
  * Whether a row may go out under a reader's experience ceiling. With no
  * ceiling every row passes. With one, a row whose posting has not been read is
@@ -588,6 +595,14 @@ async function execute(options: RunOptions): Promise<PipelineReport> {
       rejectionReasons.requisition_already_sent = alreadySentRequisitions;
       log('info', 'requisition_already_sent', { runId, suppressed: alreadySentRequisitions });
     }
+  }
+  // Before enrichment, so an old posting costs no fetch. Nothing is marked: an
+  // old row only gets older, so it simply never goes out.
+  const maxAgeDays = rolePolicies[activeProfile].maxPostingAgeDays;
+  if (maxAgeDays !== undefined) {
+    const before = digestJobs.length;
+    digestJobs = digestJobs.filter(job => postedWithin(job.postedAt, maxAgeDays, new Date()));
+    if (before > digestJobs.length) rejectionReasons.posted_too_long_ago = before - digestJobs.length;
   }
   // Highest score first, then cap. Whatever is left keeps sent_at NULL and is
   // picked up by the next tick, so a backlog drains over several readable

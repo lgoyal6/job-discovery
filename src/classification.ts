@@ -577,6 +577,8 @@ export interface RolePolicy {
    * as a title alone and a title cannot say "5+ years".
    */
   maxExperienceYears?: number;
+  /** The oldest posting, in days, a digest may carry. Undated postings pass. */
+  maxPostingAgeDays?: number;
 }
 
 // What Ishita is applying for in Dubai, and only in Dubai: a permanent,
@@ -790,7 +792,7 @@ export const rolePolicies: Record<Profile, RolePolicy> = {
   finance: { classifyRole: classifyFinanceCategory, requireStudentRole: false, requireCycle: false, requireGraduationFit: false, requireEarlyCareer: true },
   // Early career is decided by classifyBusinessEmployment, which also has to
   // turn internships away, so the generic test is off here.
-  business: { classifyRole: classifyBusinessCategory, requireStudentRole: false, requireCycle: false, requireGraduationFit: false, requireEarlyCareer: false, rejectNoSponsorship: true, maxExperienceYears: 2 }
+  business: { classifyRole: classifyBusinessCategory, requireStudentRole: false, requireCycle: false, requireGraduationFit: false, requireEarlyCareer: false, rejectNoSponsorship: true, maxExperienceYears: 2, maxPostingAgeDays: 7 }
 };
 
 const cyclePoints: Record<Cycle, number> = { 'Summer 2027': 50, 'Fall 2026': 40, 'Winter 2027': 35, 'Spring 2027': 30, 'Later compatible': 15 };
