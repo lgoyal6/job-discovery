@@ -329,6 +329,21 @@ export function collapseByRequisition(jobs: DigestJob[]): RequisitionGroup[] {
  * source that carried a description and 91 from one that did not, and that gap
  * decided the order of the digest and which roles the cap reached at all.
  */
+/**
+ * Whether a row may go out under a reader's experience ceiling. With no
+ * ceiling every row passes. With one, a row whose posting has not been read is
+ * held back (it keeps sent_at NULL and is read on a later run), a fetch that
+ * failed counts as not read, and a posting
+ * that asks for more years than the ceiling is dropped. A posting that was read
+ * and names no number passes: most entry-level postings never state one.
+ */
+export function experienceGate(verdict: { httpOk: boolean; minExperienceYears?: number } | undefined, maxYears: number | undefined): 'pass' | 'unread' | 'over_ceiling' {
+  if (maxYears === undefined) return 'pass';
+  if (!verdict || !verdict.httpOk) return 'unread';
+  if (verdict.minExperienceYears !== undefined && verdict.minExperienceYears > maxYears) return 'over_ceiling';
+  return 'pass';
+}
+
 export function applyEnrichment(
   job: DigestJob,
   verdict: { status?: string; evidence?: string; skills?: string[]; summary?: string } | undefined,
@@ -581,19 +596,38 @@ async function execute(options: RunOptions): Promise<PipelineReport> {
   if (options.persistent && config.ENRICHMENT_ENABLED && digestJobs.length) {
     // Enrich only what has never been resolved,
     // so a drained backlog costs a handful of requests per run rather than 90.
-    const shortlist = diversifiedTop(digestJobs, Math.min(config.ENRICHMENT_MAX_JOBS, digestJobs.length));
+    // A reader with an experience ceiling gets every candidate read, since a
+    // row is held back until it has been, and the fetch budget goes to the
+    // unread ones rather than to a shortlist already read on earlier runs.
+    const maxYears = rolePolicies[activeProfile].maxExperienceYears;
+    const shortlist = maxYears === undefined
+      ? diversifiedTop(digestJobs, Math.min(config.ENRICHMENT_MAX_JOBS, digestJobs.length))
+      : diversifiedTop(digestJobs, digestJobs.length);
     const known = await getEnrichment(shortlist.map(job => job.id).filter((id): id is string => Boolean(id)));
-    const pending = shortlist.filter(job => job.id && !known.has(job.id));
+    // Under a ceiling a fetch that failed (a 429 from LinkedIn, mostly) is
+    // tried again, since the row cannot go out until its posting is read.
+    const pending = shortlist.filter(job => {
+      if (!job.id) return false;
+      const seen = known.get(job.id);
+      return !seen || (maxYears !== undefined && !seen.httpOk);
+    }).slice(0, config.ENRICHMENT_MAX_JOBS);
     if (pending.length) {
       const verdicts = await enrichSponsorship(pending, patterns);
       await saveEnrichment(verdicts);
-      for (const verdict of verdicts) known.set(verdict.jobId, { status: verdict.status, evidence: verdict.evidence, httpOk: verdict.httpOk, skills: verdict.skills, summary: verdict.summary });
+      for (const verdict of verdicts) known.set(verdict.jobId, { status: verdict.status, evidence: verdict.evidence, httpOk: verdict.httpOk, skills: verdict.skills, summary: verdict.summary, minExperienceYears: verdict.minExperienceYears });
     }
+    let unread = 0;
+    let overExperienced = 0;
     digestJobs = digestJobs.filter(job => {
       const verdict = job.id ? known.get(job.id) : undefined;
+      const gate = experienceGate(verdict, maxYears);
+      if (gate === 'unread') { unread++; return false; }
+      if (gate === 'over_ceiling') { overExperienced++; return false; }
       applyEnrichment(job, verdict, priorities);
       return true;
     });
+    if (overExperienced) rejectionReasons.experience_above_ceiling = overExperienced;
+    if (unread || overExperienced) log('info', 'experience_gate', { runId, maxYears, overExperienced, deferredUnread: unread });
   }
   // A posting that says it cannot sponsor is reported rather than discarded.
   // The wording is the employer's boilerplate and not always the practice, and

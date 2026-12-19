@@ -1,4 +1,4 @@
-import { classifySponsorship, extractSkills } from './classification.js';
+import { classifySponsorship, extractSkills, minimumYearsOfExperience } from './classification.js';
 import { config, type SponsorshipPatterns } from './config.js';
 import { log } from './logger.js';
 import { guardedFetch, readCappedText } from './net-guard.js';
@@ -16,6 +16,9 @@ export interface EnrichmentVerdict {
   // afterwards is what left most of the digest saying "Not stated".
   skills: string[];
   summary: string;
+  // The fewest years of experience the posting asks for, when it states any.
+  // Read here because this is the first point most rows have prose at all.
+  minExperienceYears?: number;
 }
 
 // Community lists give a company, a title, a location and a link, no prose.
@@ -112,7 +115,8 @@ async function fetchOne(job: DigestJob, patterns: SponsorshipPatterns): Promise<
     return {
       jobId: job.id ?? '', status: verdict.status, evidence: verdict.evidence, sourceUrl: url, httpOk: true,
       skills: extractSkills(`${job.title}\n${text}`),
-      summary: text.slice(0, 280)
+      summary: text.slice(0, 280),
+      minExperienceYears: minimumYearsOfExperience(text)
     };
   } catch (error) {
     return { ...base, evidence: error instanceof Error ? error.message : String(error) };
