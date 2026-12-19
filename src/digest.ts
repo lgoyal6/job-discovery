@@ -79,12 +79,14 @@ function roleHtml(job: DigestJob): string {
     ${escapeHtml(job.cycle)} · ${escapeHtml(job.location ?? 'Unspecified')} · ${escapeHtml(job.category)} · score ${job.score}<br>
     Posted: ${escapeHtml(postedLabel(job))} · Source: ${escapeHtml(job.sourceName)}<br>
     Sponsorship: <strong>${job.sponsorshipStatus}</strong> - ${escapeHtml(job.sponsorshipEvidence)}<br>
-      Claim graduation: ${escapeHtml(graduationLabel(job))} · ref ${escapeHtml((job.id ?? '').slice(0, 8))}<br>
+      ${activeProfile === 'technical' ? `Claim graduation: ${escapeHtml(graduationLabel(job))} · ` : ''}ref ${escapeHtml((job.id ?? '').slice(0, 8))}<br>
     ${links}<br>
     ${escapeHtml(job.summary)}<br><em>Required skills:</em> ${escapeHtml(skills)}</li>`;
 }
 
-// The date to put on this application's resume. June 2028 is the default and
+// The date to put on this application's resume, which is Laksh's call and so
+// only on his digest: the other readers each have one graduation date.
+// June 2028 is the default and
 // needs no explanation; the other two are choices worth stating a reason for,
 // since the reader is the one deciding whether to take them.
 function graduationLabel(job: DigestJob): string {
@@ -101,7 +103,7 @@ function roleText(job: DigestJob): string {
     `${job.cycle} | ${job.location ?? 'Unspecified'} | ${job.category} | score ${job.score}`,
     `Posted: ${postedLabel(job)} | Source: ${job.sourceName}`,
     `Sponsorship: ${job.sponsorshipStatus} - ${job.sponsorshipEvidence}`,
-      `Claim graduation: ${graduationLabel(job)} | ref ${(job.id ?? '').slice(0, 8)}`,
+      `${activeProfile === 'technical' ? `Claim graduation: ${graduationLabel(job)} | ` : ''}ref ${(job.id ?? '').slice(0, 8)}`,
     ...applyLinks(job).map(link => `${link.label}: ${link.url}`),
     `Summary: ${job.summary}`,
     `Required skills: ${job.requiredSkills.join(', ') || 'Not stated'}`
